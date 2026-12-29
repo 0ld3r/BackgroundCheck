@@ -109,7 +109,7 @@ enum CommandLineMode {
             for change in result.changes {
                 print("\(change.kind.rawValue)\t\(change.item.category.rawValue)\t\(change.item.name)\t\(change.item.detail)")
             }
-            for failure in result.failures { print("failed\t\(failure)") }
+            for failure in result.failures { print("failed\t\(failure.message)") }
             exit(0)
         }
         if arguments.contains("--list") {

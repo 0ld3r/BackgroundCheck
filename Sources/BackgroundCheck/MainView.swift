@@ -114,7 +114,13 @@ struct MainView: View {
         }
         .contextMenu {
             if item.path != nil { Button(L("Show in Finder")) { model.reveal(item) } }
-            Button(muted ? L("Notify about this item") : L("Do not notify about this item")) { model.toggleMute(item) }
+            muteButton(item)
+        }
+    }
+
+    func muteButton(_ item: Item) -> some View {
+        Button(model.preferences.muted.contains(item.id) ? L("Notify about this item") : L("Do not notify about this item")) {
+            model.toggleMute(item)
         }
     }
 
@@ -127,10 +133,14 @@ struct MainView: View {
                         HStack(spacing: 10) {
                             Circle().fill(SecuritySettings.isAsExpected(item) ? Color.green : Color.orange).frame(width: 8, height: 8)
                             Text(L(item.name)).font(.callout)
+                            if model.preferences.muted.contains(item.id) {
+                                Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary)
+                            }
                             Spacer()
                             Text(L(item.detail)).font(.callout).foregroundStyle(.secondary)
                         }
                     }
+                    .contextMenu { muteButton(item) }
                 }
             }
             itemList(model.sections { $0.category.group == .profiles || $0.category.group == .files }, empty: "")

@@ -38,10 +38,12 @@ public enum Removal {
         }
         func stillThere() -> Bool { (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil }
         guard stillThere() else { return .failed("The item no longer exists") }
+        // Two folders can hold an item with the same label. Only the one that is running is stopped.
+        let running = item.label.flatMap { label in try? Shell.run("/bin/launchctl", ["print", "gui/\(getuid())/\(label)"]).output }
         // Stopped only after the file is gone: a cancelled password prompt must leave the item running.
         func stop() {
             guard item.category == .launchAgentUser || item.category == .launchAgentSystem,
-                  let label = item.label, !label.isEmpty else { return }
+                  let label = item.label, !label.isEmpty, isLoaded(from: url.path, running ?? "") else { return }
             _ = try? Shell.run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
         }
         let isLink = (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) ?? true
@@ -64,6 +66,11 @@ public enum Removal {
             return nil
         }
         return finderError(result.output)
+    }
+
+    /// `launchctl print` names the file a job was loaded from on a line of its own.
+    static func isLoaded(from path: String, _ output: String) -> Bool {
+        output.split(separator: "\n").contains { $0.trimmingCharacters(in: .whitespaces) == "path = \(path)" }
     }
 
     static func finderError(_ output: String) -> RemovalError {

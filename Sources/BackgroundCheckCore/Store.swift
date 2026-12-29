@@ -32,8 +32,18 @@ public final class Store: @unchecked Sendable {
     private var changesURL: URL { directory.appendingPathComponent("changes.jsonl") }
     private var preferencesURL: URL { directory.appendingPathComponent("preferences.json") }
 
+    /// A file that can't be understood is set aside, so that saving over it never destroys it.
+    private func read<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if let value = try? decoder.decode(type, from: data) { return value }
+        let aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
+        try? FileManager.default.removeItem(at: aside)
+        try? FileManager.default.moveItem(at: url, to: aside)
+        return nil
+    }
+
     public func loadSnapshot() -> Snapshot? {
-        (try? Data(contentsOf: snapshotURL)).flatMap { try? decoder.decode(Snapshot.self, from: $0) }
+        read(Snapshot.self, from: snapshotURL)
     }
 
     public func save(_ snapshot: Snapshot) {
@@ -41,7 +51,7 @@ public final class Store: @unchecked Sendable {
     }
 
     public func loadPreferences() -> Preferences {
-        (try? Data(contentsOf: preferencesURL)).flatMap { try? decoder.decode(Preferences.self, from: $0) } ?? Preferences()
+        read(Preferences.self, from: preferencesURL) ?? Preferences()
     }
 
     public func save(_ preferences: Preferences) {
@@ -56,11 +66,17 @@ public final class Store: @unchecked Sendable {
         }
         if let handle = try? FileHandle(forWritingTo: changesURL) {
             defer { try? handle.close() }
-            _ = try? handle.seekToEnd()
+            let size = (try? handle.seekToEnd()) ?? 0
             try? handle.write(contentsOf: Data(text.utf8))
+            if size > 2_000_000 { trim() }
         } else {
             try? Data(text.utf8).write(to: changesURL, options: .atomic)
         }
+    }
+
+    private func trim() {
+        guard let text = try? String(contentsOf: changesURL, encoding: .utf8) else { return }
+        try? Data((text.split(separator: "\n").suffix(2_000).joined(separator: "\n") + "\n").utf8).write(to: changesURL, options: .atomic)
     }
 
     /// Newest first.

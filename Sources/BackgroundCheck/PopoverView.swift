@@ -71,6 +71,8 @@ struct PopoverView: View {
         case .setting(let item): return "\(L(item.name)): \(L(item.detail))"
         case .change(let change):
             return (change.kind == .added ? L("New") : L("Changed")) + ": " + displayName(change.item)
+        case .incomplete(let groups):
+            return L("Could not check: %@", groups.map { L($0.title) }.joined(separator: ", "))
         case .stale(let date):
             return date.map { L("Not checked since %@", Format.short($0)) } ?? L("Not checked yet")
         }

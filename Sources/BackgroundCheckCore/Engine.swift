@@ -4,7 +4,12 @@ public struct CheckResult: Sendable {
     public var baselineCreated: Bool
     public var changes: [Change]
     public var snapshot: Snapshot
-    public var failures: [String]
+    public var failures: [CheckFailure]
+}
+
+public struct CheckFailure: Sendable {
+    public var group: WatchGroup
+    public var message: String
 }
 
 public final class Engine: @unchecked Sendable {
@@ -26,7 +31,8 @@ public final class Engine: @unchecked Sendable {
         let preferences = store.loadPreferences()
         let old = store.loadSnapshot()
         var next = Snapshot()
-        var failures: [String] = []
+        var failures: [CheckFailure] = []
+        var firstSeen: [Item] = []
 
         for collector in Collectors.all {
             let active = collector.categories.filter { preferences.groups.contains($0.group) }
@@ -34,19 +40,24 @@ public final class Engine: @unchecked Sendable {
             // otherwise a hiccup would read as "everything removed" and then "everything added".
             func carryOver(_ categories: [Category]) {
                 guard let old else { return }
-                for item in old.items.values where categories.contains(item.category) { next.items[item.id] = item }
+                for item in old.items.values where categories.contains(item.category) && collector.owns(item) { next.items[item.id] = item }
                 next.categories.formUnion(old.categories.intersection(categories))
             }
             carryOver(collector.categories.filter { !active.contains($0) })
-            guard !active.isEmpty else { continue }
+            guard !active.isEmpty else {
+                if old?.collectors.contains(collector.id) == true { next.collectors.insert(collector.id) }
+                continue
+            }
             do {
-                for item in try collector.collect(environment) where active.contains(item.category) {
-                    next.items[item.id] = item
-                }
+                let items = try collector.collect(environment).filter { active.contains($0.category) }
+                for item in items { next.items[item.id] = item }
                 next.categories.formUnion(active)
+                next.collectors.insert(collector.id)
+                if let old, !old.collectors.isEmpty, !old.collectors.contains(collector.id) { firstSeen += items }
             } catch {
-                failures.append((error as? ShellError)?.message ?? "\(error)")
+                failures.append(CheckFailure(group: collector.categories[0].group, message: (error as? ShellError)?.message ?? "\(error)"))
                 carryOver(active)
+                if old?.collectors.contains(collector.id) == true { next.collectors.insert(collector.id) }
             }
         }
 
@@ -55,10 +66,12 @@ public final class Engine: @unchecked Sendable {
             next.items[id]?.lastSigner = before?.signer == .unknown ? before?.lastSigner : before?.signer
         }
 
-        guard let old else {
+        guard var old else {
             store.save(next)
             return CheckResult(baselineCreated: true, changes: [], snapshot: next, failures: failures)
         }
+        // What a check finds the first time it works is the starting point, not news.
+        for item in firstSeen where old.items[item.id] == nil { old.items[item.id] = item }
         let changes = rated(Engine.diff(old: old, new: next, now: now), before: old)
         store.append(changes)
         store.save(next)
@@ -110,12 +123,15 @@ public enum Note: Identifiable, Hashable, Sendable {
     case setting(Item)
     case change(Change)
     case stale(Date?)
+    /// Parts of the last check that did not work.
+    case incomplete([WatchGroup])
 
     public var id: String {
         switch self {
         case .setting(let item): return "setting|" + item.id
         case .change(let change): return "change|" + change.id
         case .stale: return "stale"
+        case .incomplete: return "incomplete"
         }
     }
 
@@ -123,7 +139,7 @@ public enum Note: Identifiable, Hashable, Sendable {
         switch self {
         case .setting(let item): return .ofSetting(item.name)
         case .change(let change): return change.severity
-        case .stale: return .medium
+        case .stale, .incomplete: return .medium
         }
     }
 }
@@ -135,9 +151,10 @@ public enum Attention {
     /// the last week that is still there and that the user has neither reviewed nor muted.
     /// `changes` is newest first. The most severe notes come first.
     public static func notes(snapshot: Snapshot?, changes: [Change], preferences: Preferences,
-                             lastCheck: Date?, now: Date = Date()) -> [Note] {
+                             lastCheck: Date?, failed: [WatchGroup] = [], now: Date = Date()) -> [Note] {
         var notes: [Note] = []
-        if let snapshot {
+        if !failed.isEmpty { notes.append(.incomplete(failed)) }
+        if let snapshot, preferences.groups.contains(.settings) {
             notes += snapshot.items.values
                 .filter { $0.category == .setting && !SecuritySettings.isAsExpected($0) && !preferences.muted.contains($0.id) }
                 .sorted { $0.name < $1.name }.map(Note.setting)

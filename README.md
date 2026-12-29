@@ -62,6 +62,7 @@ The first check records what is already on your Mac without raising alerts. Afte
 <br>
 
 - Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
+- Browser extensions loaded unpacked in developer mode.
 - Anything that doesn't try to stay on your Mac, such as a program you run once.
 - Changes made and undone between two checks.
 
@@ -85,7 +86,7 @@ In Settings you choose which of these send a notification. The priority says how
 
 For items outside your home folder, Finder does the move. macOS asks once whether BackgroundCheck may control Finder, and Finder asks for your password. BackgroundCheck never sees the password and has no helper running as root.
 
-**Browser extensions** are removed in the browser. The button opens the extension's page in the right profile.
+**Browser extensions** are removed in the browser. In Chrome and its relatives the button opens the extension's page in the right profile. In Firefox and Safari it opens the browser.
 
 Removing a startup item doesn't uninstall the app that created it, and the app may add it back the next time it runs. If it does, you get a notification.
 

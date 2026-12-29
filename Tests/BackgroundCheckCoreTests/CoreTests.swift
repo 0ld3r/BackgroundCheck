@@ -55,7 +55,7 @@ final class CoreTests: XCTestCase {
         let plist: [String: Any] = ["Label": "com.example.script", "ProgramArguments": ["/bin/sh", "-c", "/tmp/run.sh"]]
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
         _ = try agent("com.example.app", program: "/Applications/My App.app/Contents/MacOS/App")
-        let items = Collectors.launchItems(env)
+        let items = try Collectors.launchItems(env)
         XCTAssertEqual(items.map(\.detail), ["/Applications/My App.app/Contents/MacOS/App", "/bin/sh -c /tmp/run.sh"])
         XCTAssertEqual(items.map(\.signedFile), ["/Applications/My App.app/Contents/MacOS/App", nil])
     }
@@ -227,7 +227,7 @@ final class CoreTests: XCTestCase {
         func item(_ plist: [String: Any]) throws -> Item {
             let url = env.home.appendingPathComponent("Library/LaunchAgents/com.example.x.plist")
             try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
-            return try XCTUnwrap(Collectors.launchItems(env).first)
+            return try XCTUnwrap(try Collectors.launchItems(env).first)
         }
         let curl = try item(["ProgramArguments": ["/usr/bin/curl", "-o", "/tmp/x", "https://example.com"]])
         XCTAssertEqual(curl.launch, .command)
@@ -299,6 +299,83 @@ final class CoreTests: XCTestCase {
         _ = engine.check()
         try Data("#!/bin/sh".utf8).write(to: program)
         XCTAssertEqual(engine.check().changes.map(\.severity), [.high])
+    }
+
+    func testUnclearOutputIsAFailedCheckNotASwitchedOffSetting() throws {
+        XCTAssertEqual(try Collectors.state("/bin/echo", ["is On"], on: ["is On"], off: ["is Off"]), "on")
+        XCTAssertEqual(try Collectors.state("/bin/echo", ["is Off"], on: ["is On"], off: ["is Off"]), "off")
+        XCTAssertThrowsError(try Collectors.state("/bin/echo", ["error"], on: ["is On"], off: ["is Off"]))
+    }
+
+    func testAFolderThatCannotBeReadKeepsWhatWasKnown() throws {
+        _ = try agent("com.example.one")
+        let engine = engine()
+        _ = engine.check()
+        let folder = env.home.appendingPathComponent("Library/LaunchAgents")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        let result = engine.check()
+        XCTAssertEqual(result.failures.map(\.group), [.startup])
+        XCTAssertTrue(result.changes.isEmpty)
+        XCTAssertEqual(result.snapshot.items.count, 1)
+        let notes = Attention.notes(snapshot: result.snapshot, changes: [], preferences: Preferences(), lastCheck: Date(), failed: [.startup])
+        XCTAssertEqual(notes.map(\.id), ["incomplete"])
+    }
+
+    func testACheckThatFirstWorksLaterStartsQuietly() throws {
+        let profile = env.home.appendingPathComponent("Library/Application Support/Firefox/Profiles/x.default")
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        let list = profile.appendingPathComponent("extensions.json")
+        try Data("{".utf8).write(to: list)
+        let engine = engine()
+        XCTAssertEqual(engine.check().failures.map(\.group), [.browsers])
+        func addons(_ ids: String...) -> Data {
+            Data(("{\"addons\":[" + ids.map { "{\"id\":\"\($0)\",\"type\":\"extension\",\"location\":\"app-profile\"}" }.joined(separator: ",") + "]}").utf8)
+        }
+        try addons("a").write(to: list)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+        try addons("a", "b").write(to: list)
+        XCTAssertEqual(engine.check().changes.map(\.item.name), ["b"])
+    }
+
+    func testSettingsOfASwitchedOffGroupRaiseNothing() {
+        var snapshot = Snapshot()
+        let firewall = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
+        snapshot.items = [firewall.id: firewall]
+        var preferences = Preferences()
+        XCTAssertEqual(Attention.notes(snapshot: snapshot, changes: [], preferences: preferences, lastCheck: Date()).count, 1)
+        preferences.groups.remove(.settings)
+        XCTAssertTrue(Attention.notes(snapshot: snapshot, changes: [], preferences: preferences, lastCheck: Date()).isEmpty)
+    }
+
+    func testDeviceManagement() throws {
+        func rated(_ output: String) throws -> Severity {
+            .of(Change(date: Date(), kind: .changed, item: try Collectors.parseEnrollment(output)), knownTeams: [])
+        }
+        XCTAssertEqual(try rated("Enrolled via DEP: No\nMDM enrollment: No"), .low)
+        XCTAssertEqual(try rated("MDM enrollment: Yes (User Approved)\nMDM server: https://mdm.example.com/x"), .high)
+        XCTAssertThrowsError(try rated("profiles: something else"))
+
+        let profile: [String: Any] = ["_name": "Work", "spconfigprofile_profile_identifier": "com.example.work"]
+        let report: [[String: Any]] = [["_items": [["_name": "device", "_items": [profile]], ["_name": "provisioning", "_items": [["_name": "x"]]]]]]
+        let xml = try PropertyListSerialization.data(fromPropertyList: report, format: .xml, options: 0)
+        XCTAssertEqual(try Collectors.parseProfiles(String(decoding: xml, as: UTF8.self)).map(\.name), ["Work"])
+        XCTAssertThrowsError(try Collectors.parseProfiles("nope"))
+    }
+
+    func testADamagedFileIsSetAside() throws {
+        let store = Store(directory: temp.appendingPathComponent("data"))
+        let file = store.directory.appendingPathComponent("snapshot.json")
+        try Data("{ half".utf8).write(to: file)
+        XCTAssertNil(store.loadSnapshot())
+        XCTAssertEqual(try String(contentsOf: store.directory.appendingPathComponent("snapshot.damaged.json"), encoding: .utf8), "{ half")
+    }
+
+    func testOnlyTheRunningItemIsStopped() {
+        let output = "gui/501/com.example = {\n\tactive count = 1\n\tpath = /Library/LaunchAgents/com.example.plist\n}"
+        XCTAssertTrue(Removal.isLoaded(from: "/Library/LaunchAgents/com.example.plist", output))
+        XCTAssertFalse(Removal.isLoaded(from: "/Users/sam/Library/LaunchAgents/com.example.plist", output))
+        XCTAssertFalse(Removal.isLoaded(from: "/Library/LaunchAgents/com.example", output))
     }
 
     func testOlderFilesKeepWorking() throws {

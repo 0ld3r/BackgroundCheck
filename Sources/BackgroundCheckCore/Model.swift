@@ -156,7 +156,17 @@ public struct Snapshot: Codable, Sendable {
     /// baselined silently, so an app update that adds a collector does not raise an alert storm.
     public var categories: Set<Category> = []
     public var items: [String: Item] = [:]
+    /// Checks that have worked at least once.
+    public var collectors: Set<String> = []
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        categories = try values.decode(Set<Category>.self, forKey: .categories)
+        items = try values.decode([String: Item].self, forKey: .items)
+        collectors = try values.decodeIfPresent(Set<String>.self, forKey: .collectors) ?? []
+    }
 }
 
 public struct Preferences: Codable, Equatable, Sendable {

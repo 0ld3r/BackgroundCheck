@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 swift build -c release --arch arm64 --arch x86_64
-BIN=".build/apple/Products/Release/BackgroundCheck"
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/BackgroundCheck"
 APP="build/BackgroundCheck.app"
 
 rm -rf "$APP"

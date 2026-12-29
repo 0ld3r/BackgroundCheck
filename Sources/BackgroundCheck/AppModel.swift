@@ -10,6 +10,7 @@ final class AppModel: ObservableObject {
     @Published var preferences: Preferences
     @Published var lastCheck: Date?
     @Published var checking = false
+    @Published var failedGroups: [WatchGroup] = []
     @Published var message: String?
     @Published var availableUpdate: String?
     /// Answer to the last check the user asked for.
@@ -22,6 +23,7 @@ final class AppModel: ObservableObject {
     private var timer: Timer?
     private var sources: [String: DispatchSourceFileSystemObject] = [:]
     private var pending: DispatchWorkItem?
+    private var checkAgain = false
 
     static let repository = "0ld3r/BackgroundCheck"
     static var version: String {
@@ -47,7 +49,8 @@ final class AppModel: ObservableObject {
 
     var items: [Item] { snapshot.map { Array($0.items.values) } ?? [] }
     var notes: [Note] {
-        Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: lastCheck ?? (demo ? Date() : nil))
+        Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences,
+                        lastCheck: lastCheck ?? (demo ? Date() : nil), failed: failedGroups)
     }
     var hasUnreviewedChanges: Bool { notes.contains { if case .change = $0 { return true } else { return false } } }
 
@@ -73,6 +76,13 @@ final class AppModel: ObservableObject {
         guard !demo else { return }
         check()
         reschedule()
+        // Timers stand still while the Mac sleeps.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                self?.check()
+            }
+        }
         checkForUpdate()
     }
 
@@ -113,7 +123,9 @@ final class AppModel: ObservableObject {
     }
 
     func check() {
-        guard !demo, !checking else { return }
+        guard !demo else { return }
+        // Something changed while a check was running: it may have looked too early.
+        guard !checking else { checkAgain = true; return }
         checking = true
         watchDirectories()
         Task {
@@ -122,12 +134,14 @@ final class AppModel: ObservableObject {
             snapshot = result.snapshot
             lastCheck = Date()
             checking = false
+            failedGroups = WatchGroup.allCases.filter { group in result.failures.contains { $0.group == group } }
             if !result.changes.isEmpty {
                 changes = store.loadChanges()
                 notify(result.changes.filter { change in
                     !preferences.muted.contains(change.item.id) && preferences.notifyFrom.map { change.severity >= $0 } ?? false
                 })
             }
+            if checkAgain { checkAgain = false; check() }
         }
     }
 
