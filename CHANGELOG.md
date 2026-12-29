@@ -9,6 +9,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 - Tells when an update of a browser extension asks for more permissions or sites
 - Safari extensions are listed by name
 - A system tool that never finishes no longer stops the checks
+- A browser that can't be read no longer hides new extensions in the others
 - An extension kept in several versions is named after the newest one
 
 ## 1.1.0 (2026-12-29)

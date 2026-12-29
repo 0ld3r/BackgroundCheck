@@ -34,6 +34,10 @@ public final class Engine: @unchecked Sendable {
             // Saved before collectors were listed: whatever covers its categories has worked before.
             old?.collectors = Set(Collectors.all.filter { saved.categories.isSuperset(of: $0.categories) }.map(\.id))
         }
+        if old?.collectors.contains("browsers") == true {
+            // Saved when all browsers but Safari were one check. It has worked before, so what is new now is news.
+            old?.collectors.formUnion(Collectors.all.map(\.id).filter { $0.hasPrefix("browser ") })
+        }
         var next = Snapshot()
         var failures: [CheckFailure] = []
         var firstSeen: [Item] = []

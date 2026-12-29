@@ -84,9 +84,15 @@ enum Collectors {
         Collector(id: "cron", categories: [.cron], collect: cron),
         Collector(id: "system extensions", categories: [.systemExtension], collect: systemExtensions),
         Collector(id: "profiles", categories: [.profile], collect: profiles),
-        Collector(id: "browsers", categories: [.browserExtension], owns: { $0.browser != "Safari" }, collect: browserExtensions),
+        Collector(id: "browser Firefox", categories: [.browserExtension], owns: { $0.browser == "Firefox" }) { env in
+            try firefoxExtensions(env.home.appendingPathComponent("Library/Application Support/Firefox/Profiles"))
+        },
         Collector(id: "safari", categories: [.browserExtension], owns: { $0.browser == "Safari" }, collect: safariExtensions),
-    ] + settings.map { name, read in
+    ] + Browser.chromium.map { browser in
+        Collector(id: "browser " + browser.name, categories: [.browserExtension], owns: { $0.browser == browser.name }) { env in
+            try extensions(of: browser, env)
+        }
+    } + settings.map { name, read in
         Collector(id: name, categories: [.setting], owns: { $0.name == name }) { env in
             guard env.runCommands else { return [] }
             let value = try read()
@@ -363,30 +369,27 @@ enum Collectors {
         "Edge": "jmjflgjpcpepeafmmgdpfkogkghcpiha", // Edge relevant text changes
     ]
 
-    static func browserExtensions(_ env: Environment) throws -> [Item] {
-        let support = env.home.appendingPathComponent("Library/Application Support")
+    static func extensions(of browser: Browser, _ env: Environment) throws -> [Item] {
+        let base = env.home.appendingPathComponent("Library/Application Support/" + browser.support)
         var items: [Item] = []
-        for browser in Browser.chromium {
-            let base = support.appendingPathComponent(browser.support)
-            let names = profileNames(base)
-            for profile in try visibleNames(in: base) {
-                let extensions = base.appendingPathComponent(profile).appendingPathComponent("Extensions")
-                for id in try visibleNames(in: extensions) where id != "Temp" && id != builtIn[browser.name] {
-                    let directory = extensions.appendingPathComponent(id)
-                    var isDirectory: ObjCBool = false
-                    guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
-                          isDirectory.boolValue else { continue }
-                    let newest = newestVersion(in: directory)
-                    var item = Item(category: .browserExtension, key: "\(browser.name)/\(profile)/\(id)",
-                                    name: newest.flatMap(extensionName) ?? id, detail: id,
-                                    section: "\(browser.name) · \(names[profile] ?? profile)",
-                                    path: directory.path, browser: browser.name, profile: profile)
-                    item.access = newest.map { Access(manifest: $0.manifest) }
-                    items.append(item)
-                }
+        let names = profileNames(base)
+        for profile in try visibleNames(in: base) {
+            let extensions = base.appendingPathComponent(profile).appendingPathComponent("Extensions")
+            for id in try visibleNames(in: extensions) where id != "Temp" && id != builtIn[browser.name] {
+                let directory = extensions.appendingPathComponent(id)
+                var isDirectory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+                      isDirectory.boolValue else { continue }
+                let newest = newestVersion(in: directory)
+                var item = Item(category: .browserExtension, key: "\(browser.name)/\(profile)/\(id)",
+                                name: newest.flatMap(extensionName) ?? id, detail: id,
+                                section: "\(browser.name) · \(names[profile] ?? profile)",
+                                path: directory.path, browser: browser.name, profile: profile)
+                item.access = newest.map { Access(manifest: $0.manifest) }
+                items.append(item)
             }
         }
-        return try items + firefoxExtensions(support.appendingPathComponent("Firefox/Profiles"))
+        return items
     }
 
     static func profileNames(_ base: URL) -> [String: String] {

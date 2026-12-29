@@ -520,7 +520,7 @@ final class CoreTests: XCTestCase {
             }
         }
         // Each is a part of one browser only. Anywhere else it is an extension like any other.
-        XCTAssertEqual(try Collectors.browserExtensions(env).map { [$0.browser, $0.detail] }, [["Chrome", text], ["Edge", payments]])
+        XCTAssertEqual(try Browser.chromium.flatMap { try Collectors.extensions(of: $0, env) }.map { [$0.browser, $0.detail] }, [["Chrome", text], ["Edge", payments]])
     }
 
     func testChromiumExtensionNameUsesDefaultLocale() throws {
@@ -595,6 +595,26 @@ final class CoreTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: manifest.merging(["name": "Tidy"]) { a, _ in a })
             .write(to: folder.appendingPathComponent("manifest.json"))
+    }
+
+    func testABrowserThatCannotBeReadHidesNothingInTheOthers() throws {
+        let profile = env.home.appendingPathComponent("Library/Application Support/Firefox/Profiles/x.default")
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        try Data("{\"addons\":[]}".utf8).write(to: profile.appendingPathComponent("extensions.json"))
+        let engine = engine()
+        _ = engine.check()
+        // Saved when all browsers were read in one check. That it had worked must not be forgotten.
+        var saved = try XCTUnwrap(engine.store.loadSnapshot())
+        saved.collectors = ["browsers"]
+        engine.store.save(saved)
+
+        try Data("{".utf8).write(to: profile.appendingPathComponent("extensions.json"))
+        try install("1", ["permissions": ["tabs"]])
+        let result = engine.check()
+        XCTAssertEqual(result.failures.map(\.group), [.browsers])
+        XCTAssertEqual(result.changes.map(\.item.name), ["Tidy"])
+        try Data(#"{"addons":[{"id":"new","type":"extension","location":"app-profile"}]}"#.utf8).write(to: profile.appendingPathComponent("extensions.json"))
+        XCTAssertEqual(engine.check().changes.map(\.item.name), ["new"])
     }
 
     func testAnUpdateThatAsksForMoreIsReportedOnceWithWhatIsNew() throws {
