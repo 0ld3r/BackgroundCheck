@@ -75,12 +75,28 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     public var browser: String?
     public var profile: String?
 
+    /// Path of the program exactly as written, for checks. `detail` is the cleaned text for display.
+    public var program: String?
+    public var launch: Launch?
+    /// Who had signed the program when it was last checked. Nil when there is nothing to check.
+    public var signer: Signer?
+
+    public enum Launch: String, Codable, Sendable {
+        case plain
+        /// Started with arguments or environment variables of its own.
+        case customized
+        /// A shell, an interpreter or a system tool that does what its arguments say.
+        case command
+        /// Loads extra code into the program through a DYLD variable.
+        case injected
+    }
+
     /// The file whose signature tells who made this item, or nil when no single file does.
     public var signedFile: String? {
         switch category {
         case .launchAgentUser, .launchAgentSystem, .launchDaemon:
-            let program = detail.split(separator: " ").first.map(String.init) ?? ""
-            return detail.hasPrefix("/") && !Collectors.isInterpreter(program) ? detail : nil
+            guard let program, program.hasPrefix("/"), launch != .command, launch != .injected else { return nil }
+            return program
         case .helper, .authPlugin, .kernelExtension: return path
         default: return nil
         }

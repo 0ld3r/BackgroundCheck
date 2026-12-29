@@ -117,7 +117,7 @@ enum CommandLineMode {
             model.snapshot = Engine(store: model.store).check().snapshot
             for (title, items) in model.sections({ $0.category.group == .startup }) {
                 for item in items {
-                    let signer = item.signedFile.map { signerText(Signature.signer(ofFileAt: $0))?.text ?? "unknown" } ?? "-"
+                    let signer = signerText(item.signer)?.text ?? "-"
                     print([title, item.name, signer].joined(separator: "\t"))
                 }
             }

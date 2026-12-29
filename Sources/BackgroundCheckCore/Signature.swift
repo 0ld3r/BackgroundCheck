@@ -2,16 +2,28 @@ import Foundation
 import Security
 
 /// Who signed the program a startup item runs.
-public enum Signer: Equatable, Sendable {
+public enum Signer: Codable, Hashable, Sendable {
     case apple
     case developer(name: String, team: String)
     case adHoc
     case unsigned
     case invalid
     case unknown
+
+    /// A renamed company with the same team is still the same signer.
+    func isSame(as other: Signer) -> Bool {
+        if case .developer(_, let a) = self, case .developer(_, let b) = other { return a == b }
+        return self == other
+    }
 }
 
 public enum Signature {
+    /// The signer, or nil when the file is missing or can't be read.
+    static func known(_ path: String) -> Signer? {
+        let signer = signer(ofFileAt: path)
+        return signer == .unknown ? nil : signer
+    }
+
     /// Reads the signature of the file at `path` and checks that it is intact. Resources inside
     /// large bundles are not re-hashed, which keeps this fast enough to run for a whole list.
     public static func signer(ofFileAt path: String) -> Signer {

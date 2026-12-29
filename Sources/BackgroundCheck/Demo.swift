@@ -5,10 +5,10 @@ import BackgroundCheckCore
 enum Demo {
     @MainActor static func fill(_ model: AppModel) {
         var snapshot = Snapshot()
-        var signers: [String: Signer] = [:]
         func add(_ item: Item, _ signer: Signer? = nil) {
+            var item = item
+            item.signer = signer
             snapshot.items[item.id] = item
-            if let signer, let path = item.signedFile { signers[path] = signer }
         }
         func agent(_ category: BackgroundCheckCore.Category, _ name: String, _ program: String, _ signer: Signer) -> Item {
             let item = Item(category: category, key: name, name: name, detail: program,
@@ -58,7 +58,6 @@ enum Demo {
         let old = Item(category: .launchAgentUser, key: "old", name: "com.printworks.statusmonitor")
         let zshrc = snapshot.items.values.first { $0.name == ".zshrc" }!
         model.snapshot = snapshot
-        model.signers = signers
         model.lastCheck = now.addingTimeInterval(-240)
         model.changes = [
             Change(date: now.addingTimeInterval(-1_500), kind: .added, item: odd, severity: .high),

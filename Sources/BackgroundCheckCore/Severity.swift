@@ -24,7 +24,7 @@ public enum Severity: Int, Codable, Comparable, CaseIterable, Sendable {
     }
 
     /// `knownTeams` are the developers whose software already starts on this Mac.
-    public static func of(_ change: Change, signer: Signer?, knownTeams: Set<String>) -> Severity {
+    public static func of(_ change: Change, knownTeams: Set<String>) -> Severity {
         let item = change.item
         if item.category == .setting { return SecuritySettings.isAsExpected(item) ? .low : ofSetting(item.name) }
         if change.kind == .removed { return .low }
@@ -32,11 +32,15 @@ public enum Severity: Int, Codable, Comparable, CaseIterable, Sendable {
         case .sshKeys, .authPlugin: return .high
         case .profile: return item.detail == "no" ? .low : .high
         case .launchAgentUser, .launchAgentSystem, .launchDaemon, .helper, .kernelExtension:
-            switch signer {
-            case .apple: return .low
-            case .developer(_, let team) where knownTeams.contains(team): return .low
+            // A signature covers the program, not what it is told to do or to load.
+            if item.launch == .command || item.launch == .injected { return .high }
+            if let program = item.program, clean(program) != program { return .high }
+            let trusted: Severity = item.launch == .customized ? .medium : .low
+            switch item.signer {
+            case .apple: return trusted
+            case .developer(_, let team) where knownTeams.contains(team): return trusted
             case .developer: return .medium
-            // Not signed, signed without an identity, tampered with, a script nobody signs, or missing.
+            // Not signed, signed without an identity, tampered with, or missing.
             default: return .high
             }
         default: return .medium

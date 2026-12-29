@@ -75,7 +75,7 @@ struct MainView: View {
     }
 
     func row(_ item: Item) -> some View {
-        let signer = signerText(item.signedFile.flatMap { model.signers[$0] })
+        let signer = signerText(item.signer)
         let muted = model.preferences.muted.contains(item.id)
         return Card {
             HStack(spacing: 10) {

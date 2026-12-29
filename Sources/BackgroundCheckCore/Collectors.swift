@@ -100,40 +100,57 @@ enum Collectors {
         for (directory, category) in env.launchDirectories {
             for name in visibleNames(in: directory) {
                 let url = directory.appendingPathComponent(name)
-                var label: String?, program = "", fingerprint = "unreadable"
+                var item = Item(category: category, key: name, name: name.hasSuffix(".plist") ? String(name.dropLast(6)) : name,
+                                path: url.path, fingerprint: "unreadable")
                 if let data = try? Data(contentsOf: url) {
-                    fingerprint = digest(data)
+                    item.fingerprint = digest(data)
                     if let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
-                        label = plist["Label"] as? String
-                        let arguments = plist["ProgramArguments"] as? [String] ?? []
-                        program = (plist["Program"] as? String) ?? arguments.first ?? ""
-                        // "/bin/sh" says nothing about what runs, so show the whole command.
-                        if isInterpreter(program), arguments.count > 1 {
-                            program = ([program] + arguments.dropFirst()).joined(separator: " ")
-                        }
+                        describe(&item, from: plist)
                     }
                 }
-                let shown = name.hasSuffix(".plist") ? String(name.dropLast(6)) : name
-                items.append(Item(category: category, key: name, name: shown, detail: program,
-                                  path: url.path, fingerprint: fingerprint, label: label))
+                items.append(item)
             }
         }
         return items
     }
 
-    /// True when the program only runs a script it is given, which makes its own signature irrelevant.
-    static func isInterpreter(_ program: String) -> Bool {
-        let name = (program as NSString).lastPathComponent
-        return ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "env", "osascript", "open", "ruby", "perl", "node"].contains(name)
-            || name.hasPrefix("python")
+    private static func describe(_ item: inout Item, from plist: [String: Any]) {
+        let command = plist["ProgramArguments"] as? [String] ?? []
+        let program = plist["Program"] as? String ?? command.first ?? ""
+        let environment = plist["EnvironmentVariables"] as? [String: Any] ?? [:]
+        item.label = (plist["Label"] as? String).map(clean)
+        item.detail = clean(program)
+        item.program = program
+        if environment.keys.contains(where: { $0.uppercased().hasPrefix("DYLD_") }) {
+            item.launch = .injected
+        } else if runsOthers(program), command.count > 1 {
+            // "/bin/sh" says nothing about what runs, so show the whole command.
+            item.launch = .command
+            item.detail = clean(([program] + command.dropFirst()).joined(separator: " "))
+        } else {
+            item.launch = command.count > 1 || !environment.isEmpty ? .customized : .plain
+        }
+        item.signer = item.signedFile.flatMap(Signature.known)
+    }
+
+    /// True for programs that do whatever their arguments say, which makes their own signature irrelevant:
+    /// interpreters anywhere, and every tool that ships with macOS.
+    static func runsOthers(_ program: String) -> Bool {
+        let path = URL(fileURLWithPath: program).standardizedFileURL.path.lowercased()
+        let name = (path as NSString).lastPathComponent
+        return ["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/libexec/", "/system/"].contains(where: path.hasPrefix)
+            || ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish", "env", "node", "deno", "bun", "java", "php", "lua"].contains(name)
+            || ["python", "ruby", "perl", "tclsh", "wish"].contains(where: name.hasPrefix)
     }
 
     static func namedItems(_ env: Environment) -> [Item] {
         env.namedDirectories.flatMap { directory, category in
             visibleNames(in: directory).map { name in
                 let path = directory.appendingPathComponent(name).path
-                return Item(category: category, key: name, name: name,
-                            detail: category == .helper ? path : "", path: path)
+                var item = Item(category: category, key: name, name: name,
+                                detail: category == .helper ? path : "", path: path)
+                item.signer = Signature.known(path)
+                return item
             }
         }
     }

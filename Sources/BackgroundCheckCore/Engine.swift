@@ -61,14 +61,15 @@ public final class Engine: @unchecked Sendable {
     }
 
     private func rated(_ changes: [Change], before old: Snapshot) -> [Change] {
-        guard !changes.isEmpty else { return [] }
-        let teams = old.items.values.compactMap(\.signedFile).compactMap { path -> String? in
-            guard case .developer(_, let team) = Signature.signer(ofFileAt: path), !team.isEmpty else { return nil }
+        // Read from the snapshot, not from the files as they are now: whatever replaced a program
+        // must not get to vouch for itself.
+        let teams = old.items.values.compactMap { item -> String? in
+            guard case .developer(_, let team)? = item.signer, !team.isEmpty else { return nil }
             return team
         }
         return changes.map { change in
             var change = change
-            change.severity = .of(change, signer: change.item.signedFile.map(Signature.signer), knownTeams: Set(teams))
+            change.severity = .of(change, knownTeams: Set(teams))
             return change
         }
     }
@@ -77,7 +78,8 @@ public final class Engine: @unchecked Sendable {
         var changes: [Change] = []
         for (id, item) in new.items where old.categories.contains(item.category) {
             if let before = old.items[id] {
-                if before.fingerprint != item.fingerprint {
+                let newSigner = before.signer.flatMap { was in item.signer.map { !$0.isSame(as: was) } } ?? false
+                if before.fingerprint != item.fingerprint || newSigner {
                     changes.append(Change(date: now, kind: .changed, item: item, previous: before.fingerprint))
                 }
             } else {

@@ -11,7 +11,6 @@ final class AppModel: ObservableObject {
     @Published var lastCheck: Date?
     @Published var checking = false
     @Published var message: String?
-    @Published var signers: [String: Signer] = [:]
     @Published var availableUpdate: String?
     @Published var launchAtLogin = false
 
@@ -120,17 +119,6 @@ final class AppModel: ObservableObject {
                     !preferences.muted.contains(change.item.id) && preferences.notifyFrom.map { change.severity >= $0 } ?? false
                 })
             }
-            refreshSigners()
-        }
-    }
-
-    private func refreshSigners() {
-        // Read again on every check: a program can be replaced without its startup item changing.
-        let paths = Set(items.compactMap(\.signedFile))
-        guard !paths.isEmpty else { return }
-        Task {
-            let found = await Task.detached { Dictionary(uniqueKeysWithValues: paths.map { ($0, Signature.signer(ofFileAt: $0)) }) }.value
-            signers = found
         }
     }
 

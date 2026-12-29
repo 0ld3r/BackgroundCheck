@@ -158,20 +158,29 @@ final class CoreTests: XCTestCase {
     }
 
     func testSeverityFollowsWhoSignedTheProgram() {
-        func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: BackgroundCheckCore.Category = .launchAgentUser) -> Severity {
-            .of(Change(date: Date(), kind: kind, item: Item(category: category, key: "k", name: "n")), signer: signer, knownTeams: ["KNOWN"])
+        func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: BackgroundCheckCore.Category = .launchAgentUser,
+                     launch: Item.Launch = .plain, program: String = "/a") -> Severity {
+            var item = Item(category: category, key: "k", name: "n")
+            (item.signer, item.launch, item.program) = (signer, launch, program)
+            return .of(Change(date: Date(), kind: kind, item: item), knownTeams: ["KNOWN"])
         }
+        let known = Signer.developer(name: "Known", team: "KNOWN")
         XCTAssertEqual(startup(.unsigned), .high)
         XCTAssertEqual(startup(.invalid), .high)
-        XCTAssertEqual(startup(nil), .high, "a script has no signer")
+        XCTAssertEqual(startup(nil), .high, "a missing program has no signer")
         XCTAssertEqual(startup(.developer(name: "New", team: "NEW")), .medium)
-        XCTAssertEqual(startup(.developer(name: "Known", team: "KNOWN")), .low)
+        XCTAssertEqual(startup(known), .low)
+        XCTAssertEqual(startup(.apple), .low)
+        XCTAssertEqual(startup(known, launch: .customized), .medium)
+        XCTAssertEqual(startup(.apple, launch: .command), .high)
+        XCTAssertEqual(startup(known, launch: .injected), .high)
+        XCTAssertEqual(startup(known, program: "/a\u{202E}b"), .high)
         XCTAssertEqual(startup(.unsigned, .removed), .low)
         XCTAssertEqual(startup(nil, .changed, .sshKeys), .high)
         XCTAssertEqual(startup(nil, .added, .browserExtension), .medium)
 
         func setting(_ name: String, _ value: String) -> Severity {
-            .of(Change(date: Date(), kind: .changed, item: Item(category: .setting, key: name, name: name, detail: value)), signer: nil, knownTeams: [])
+            .of(Change(date: Date(), kind: .changed, item: Item(category: .setting, key: name, name: name, detail: value)), knownTeams: [])
         }
         XCTAssertEqual(setting("FileVault", "off"), .high)
         XCTAssertEqual(setting("FileVault", "on"), .low)
@@ -190,6 +199,39 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(severity, ["com.example.apple": .low, "com.example.script": .high])
         let notes = Attention.notes(snapshot: result.snapshot, changes: result.changes, preferences: Preferences(), lastCheck: Date())
         XCTAssertEqual(notes.map(\.severity), [.high, .low])
+    }
+
+    func testSystemToolsAndInjectedCodeAreNotTrustedForTheirSignature() throws {
+        func item(_ plist: [String: Any]) throws -> Item {
+            let url = env.home.appendingPathComponent("Library/LaunchAgents/com.example.x.plist")
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+            return try XCTUnwrap(Collectors.launchItems(env).first)
+        }
+        let curl = try item(["ProgramArguments": ["/usr/bin/curl", "-o", "/tmp/x", "https://example.com"]])
+        XCTAssertEqual(curl.launch, .command)
+        XCTAssertNil(curl.signer)
+        XCTAssertEqual(curl.detail, "/usr/bin/curl -o /tmp/x https://example.com")
+        XCTAssertEqual(try item(["ProgramArguments": ["/opt/../bin/SH", "run"]]).launch, .command)
+        XCTAssertEqual(try item(["ProgramArguments": ["/opt/homebrew/bin/python3.12", "x.py"]]).launch, .command)
+        XCTAssertEqual(try item(["Program": "/usr/bin/true", "EnvironmentVariables": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]]).launch, .injected)
+        XCTAssertEqual(try item(["ProgramArguments": ["/Applications/A.app/Contents/MacOS/A", "--wake"]]).launch, .customized)
+        XCTAssertEqual(try item(["Program": "/usr/bin/true"]).signer, .apple)
+    }
+
+    func testAReplacedProgramIsAChangeAndCannotVouchForItself() throws {
+        func snapshot(_ signer: Signer) -> Snapshot {
+            var item = Item(category: .launchAgentUser, key: "a", name: "a")
+            (item.program, item.launch, item.signer) = ("/a", .plain, signer)
+            var snapshot = Snapshot()
+            snapshot.categories = [.launchAgentUser]
+            snapshot.items[item.id] = item
+            return snapshot
+        }
+        let old = snapshot(.developer(name: "Good", team: "GOOD"))
+        XCTAssertTrue(Engine.diff(old: old, new: snapshot(.developer(name: "Good Ltd", team: "GOOD")), now: Date()).isEmpty)
+        let changes = Engine.diff(old: old, new: snapshot(.developer(name: "Other", team: "OTHER")), now: Date())
+        XCTAssertEqual(changes.map(\.kind), [.changed])
+        XCTAssertEqual(Severity.of(try XCTUnwrap(changes.first), knownTeams: ["GOOD"]), .medium)
     }
 
     func testOlderFilesKeepWorking() throws {
