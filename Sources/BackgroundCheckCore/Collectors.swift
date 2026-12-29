@@ -283,6 +283,13 @@ enum Collectors {
 
     // MARK: Browsers
 
+    /// Parts of the browser that sit among the extensions in every profile. The browser's own extensions
+    /// page leaves them out, so there is nothing to review or remove.
+    private static let builtIn: Set<String> = [
+        "nmmhkkegccagdldgiimedpiccmgmieda", // Chrome Web Store Payments
+        "jmjflgjpcpepeafmmgdpfkogkghcpiha", // Edge relevant text changes
+    ]
+
     static func browserExtensions(_ env: Environment) throws -> [Item] {
         let support = env.home.appendingPathComponent("Library/Application Support")
         var items: [Item] = []
@@ -291,7 +298,7 @@ enum Collectors {
             let names = profileNames(base)
             for profile in try visibleNames(in: base) {
                 let extensions = base.appendingPathComponent(profile).appendingPathComponent("Extensions")
-                for id in try visibleNames(in: extensions) where id != "Temp" {
+                for id in try visibleNames(in: extensions) where id != "Temp" && !builtIn.contains(id) {
                     let directory = extensions.appendingPathComponent(id)
                     var isDirectory: ObjCBool = false
                     guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),

@@ -486,6 +486,15 @@ final class CoreTests: XCTestCase {
                        ["com.example.blocker", "com.example.other.web"])
     }
 
+    func testPartsOfTheBrowserItselfAreNotListed() throws {
+        let extensions = env.home.appendingPathComponent("Library/Application Support/Google/Chrome/Default/Extensions")
+        let own = String(repeating: "a", count: 32)
+        for id in [own, "nmmhkkegccagdldgiimedpiccmgmieda", "jmjflgjpcpepeafmmgdpfkogkghcpiha"] {
+            try FileManager.default.createDirectory(at: extensions.appendingPathComponent(id), withIntermediateDirectories: true)
+        }
+        XCTAssertEqual(try Collectors.browserExtensions(env).map(\.detail), [own])
+    }
+
     func testChromiumExtensionNameUsesDefaultLocale() throws {
         let base = temp.appendingPathComponent("ext/1.0_0")
         try FileManager.default.createDirectory(at: base.appendingPathComponent("_locales/en"), withIntermediateDirectories: true)

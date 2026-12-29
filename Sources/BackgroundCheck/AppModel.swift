@@ -188,7 +188,10 @@ final class AppModel: ObservableObject {
 
     func markReviewed() { update { $0.reviewedAt = Date() } }
 
-    func keep(_ note: Note) { update { $0.kept.insert(note.id) } }
+    func keep(_ note: Note) {
+        message = nil
+        update { $0.kept.insert(note.id) }
+    }
 
     func toggleMute(_ item: Item) {
         update { if !$0.muted.insert(item.id).inserted { $0.muted.remove(item.id) } }

@@ -35,7 +35,7 @@ struct MainView: View {
         Group {
             if let review, let (note, number) = review.current(in: model.notes) {
                 ReviewView(model: model, note: note, number: number, total: review.ids.count,
-                           remove: { removing = $0 }, skip: { self.review?.skip(note) }, close: { self.review = nil })
+                           remove: { removing = $0 }, skip: { model.message = nil; self.review?.skip(note) }, close: { self.review = nil })
             } else {
                 overview
             }

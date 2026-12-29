@@ -32,11 +32,13 @@ BackgroundCheck sits in the menu bar and tells you when an app installs somethin
 
 ## Install
 
+**[Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest)**, unpack the zip and drag BackgroundCheck to Applications. It is signed with a Developer ID and notarized by Apple.
+
+Or with [Homebrew](https://brew.sh):
+
 ```sh
 brew install --cask 0ld3r/tap/backgroundcheck
 ```
-
-Or download the zip from [Releases](https://github.com/0ld3r/BackgroundCheck/releases/latest), unpack it and drag the app to Applications. Releases are signed with a Developer ID and notarized by Apple.
 
 Requires macOS 13 or later. Tested on macOS 15, 26 and 27.
 
