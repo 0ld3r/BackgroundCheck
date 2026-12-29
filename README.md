@@ -10,7 +10,7 @@
 ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-2B323D?style=flat-square)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-00167F?style=flat-square)](LICENSE)
 
-[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Removing things](#removing-things) · [Privacy](#privacy)
+[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Removing things](#removing-things) · [Privacy](#privacy) · [Support](#support)
 
 <img src="docs/screenshots/hero.png" width="860" alt="The menu bar view in front of the main window, listing startup items with their signers">
 
@@ -104,6 +104,12 @@ open build/BackgroundCheck.app
 ```
 
 The interface is in English and Finnish. To add a language, copy `Resources/fi.lproj` to a folder named after your language code, translate the right-hand side, and add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`.
+
+## Support
+
+BackgroundCheck is free, with every feature included. If it is useful to you, you can sponsor its development.
+
+<a href="https://github.com/sponsors/0ld3r"><img src="docs/icons/sponsor.svg" width="150" alt="Sponsor 0ld3r on GitHub"></a>
 
 ## See also
 
