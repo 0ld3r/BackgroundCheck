@@ -109,13 +109,26 @@ public struct Change: Codable, Identifiable, Hashable, Sendable {
     public var kind: Kind
     public var item: Item
     public var previous: String?
+    public var severity: Severity
 
-    public init(date: Date, kind: Kind, item: Item, previous: String? = nil) {
+    public init(date: Date, kind: Kind, item: Item, previous: String? = nil, severity: Severity = .medium) {
         self.id = UUID().uuidString
         self.date = date
         self.kind = kind
         self.item = item
         self.previous = previous
+        self.severity = severity
+    }
+
+    /// Entries written before severities existed count as medium.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        date = try values.decode(Date.self, forKey: .date)
+        kind = try values.decode(Kind.self, forKey: .kind)
+        item = try values.decode(Item.self, forKey: .item)
+        previous = try values.decodeIfPresent(String.self, forKey: .previous)
+        severity = try values.decodeIfPresent(Severity.self, forKey: .severity) ?? .medium
     }
 }
 
@@ -130,7 +143,8 @@ public struct Snapshot: Codable, Sendable {
 
 public struct Preferences: Codable, Equatable, Sendable {
     public var intervalMinutes = 60
-    public var notify = true
+    /// The lowest severity that raises a notification, or nil for none at all.
+    public var notifyFrom: Severity? = .low
     public var sound = true
     public var groups: Set<WatchGroup> = Set(WatchGroup.allCases)
     public var muted: Set<String> = []
@@ -139,6 +153,41 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var checkForUpdates = true
     public var lastUpdateCheck = Date.distantPast
     public init() {}
+
+    /// A setting missing from the file keeps its default, so adding one in an update never resets the rest.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ current: T) throws -> T {
+            try values.decodeIfPresent(T.self, forKey: key) ?? current
+        }
+        intervalMinutes = try read(.intervalMinutes, intervalMinutes)
+        // Written as null when notifications are off, which is different from not being there.
+        if values.contains(.notifyFrom) { notifyFrom = try values.decode(Severity?.self, forKey: .notifyFrom) }
+        sound = try read(.sound, sound)
+        groups = try read(.groups, groups)
+        muted = try read(.muted, muted)
+        reviewedAt = try read(.reviewedAt, reviewedAt)
+        language = try read(.language, language)
+        checkForUpdates = try read(.checkForUpdates, checkForUpdates)
+        lastUpdateCheck = try read(.lastUpdateCheck, lastUpdateCheck)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(intervalMinutes, forKey: .intervalMinutes)
+        try values.encode(notifyFrom, forKey: .notifyFrom)
+        try values.encode(sound, forKey: .sound)
+        try values.encode(groups, forKey: .groups)
+        try values.encode(muted, forKey: .muted)
+        try values.encode(reviewedAt, forKey: .reviewedAt)
+        try values.encode(language, forKey: .language)
+        try values.encode(checkForUpdates, forKey: .checkForUpdates)
+        try values.encode(lastUpdateCheck, forKey: .lastUpdateCheck)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case intervalMinutes, notifyFrom, sound, groups, muted, reviewedAt, language, checkForUpdates, lastUpdateCheck
+    }
 }
 
 /// Names and values come from files other software wrote (extension manifests, plists).

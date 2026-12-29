@@ -22,9 +22,8 @@ struct PopoverView: View {
         let notes = model.notes
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Image(systemName: notes.isEmpty ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(notes.isEmpty ? Color.green : Color.orange)
+                Mark(alert: !notes.isEmpty).frame(width: 30, height: 30)
+                    .foregroundStyle(notes.first.map { max($0.severity, .medium).color } ?? .green)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(notes.isEmpty ? L("All clear") : notes.count == 1 ? L("1 thing to review") : L("%d things to review", notes.count))
                         .font(.title3.weight(.semibold))
@@ -50,8 +49,10 @@ struct PopoverView: View {
                     }
                     ForEach(notes.prefix(5)) { note in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(Color.orange).frame(width: 7, height: 7)
+                            Circle().fill(note.severity.color).frame(width: 7, height: 7)
                             Text(text(note)).font(.callout).lineLimit(2)
+                            Spacer(minLength: 4)
+                            Text(L(note.severity.title)).font(.caption).foregroundStyle(note.severity.color)
                         }
                     }
                 }

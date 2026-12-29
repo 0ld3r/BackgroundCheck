@@ -96,6 +96,16 @@ extension Change.Kind {
     }
 }
 
+extension Severity {
+    var color: Color {
+        switch self {
+        case .high: return .red
+        case .medium: return .orange
+        case .low: return .gray
+        }
+    }
+}
+
 enum Format {
     static var locale: Locale = .current
 

@@ -182,7 +182,14 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(L("Notifications"))
-                toggle(L("Notify about changes"), preference(\.notify))
+                Card {
+                    HStack {
+                        Text(L("Notify about")).font(.callout)
+                        Spacer()
+                        Choice(options: [(Severity?.some(.low), L("All")), (.medium, L("Medium and high")), (.high, L("High")), (nil, L("Nothing"))],
+                               selection: preference(\.notifyFrom))
+                    }
+                }
                 toggle(L("Play a sound"), preference(\.sound))
             }
             VStack(alignment: .leading, spacing: 6) {

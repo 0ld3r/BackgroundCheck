@@ -37,7 +37,13 @@
 "Not checked yet" = "Ei vielä tarkistettu";
 "Not signed" = "Ei allekirjoitettu";
 "Notifications" = "Ilmoitukset";
-"Notify about changes" = "Ilmoita muutoksista";
+"Notify about" = "Ilmoita";
+"All" = "Kaikki";
+"Medium and high" = "Keskitaso ja korkea";
+"Nothing" = "Ei mitään";
+"High" = "Korkea";
+"Medium" = "Keskitaso";
+"Low" = "Matala";
 "Notify about this item" = "Ilmoita tästä kohteesta";
 "Open" = "Avaa";
 "Open at login" = "Avaa kirjautuessa";

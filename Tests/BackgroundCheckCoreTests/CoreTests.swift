@@ -157,6 +157,57 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(notes.map(\.id), ["stale"])
     }
 
+    func testSeverityFollowsWhoSignedTheProgram() {
+        func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: BackgroundCheckCore.Category = .launchAgentUser) -> Severity {
+            .of(Change(date: Date(), kind: kind, item: Item(category: category, key: "k", name: "n")), signer: signer, knownTeams: ["KNOWN"])
+        }
+        XCTAssertEqual(startup(.unsigned), .high)
+        XCTAssertEqual(startup(.invalid), .high)
+        XCTAssertEqual(startup(nil), .high, "a script has no signer")
+        XCTAssertEqual(startup(.developer(name: "New", team: "NEW")), .medium)
+        XCTAssertEqual(startup(.developer(name: "Known", team: "KNOWN")), .low)
+        XCTAssertEqual(startup(.unsigned, .removed), .low)
+        XCTAssertEqual(startup(nil, .changed, .sshKeys), .high)
+        XCTAssertEqual(startup(nil, .added, .browserExtension), .medium)
+
+        func setting(_ name: String, _ value: String) -> Severity {
+            .of(Change(date: Date(), kind: .changed, item: Item(category: .setting, key: name, name: name, detail: value)), signer: nil, knownTeams: [])
+        }
+        XCTAssertEqual(setting("FileVault", "off"), .high)
+        XCTAssertEqual(setting("FileVault", "on"), .low)
+        XCTAssertEqual(setting("Remote Login (SSH)", "open"), .medium)
+    }
+
+    func testEngineRatesChangesAndListsTheMostSevereFirst() throws {
+        let engine = engine()
+        _ = engine.check()
+        _ = try agent("com.example.apple", program: "/usr/bin/true")
+        let script = temp.appendingPathComponent("run.sh")
+        try Data("#!/bin/sh".utf8).write(to: script)
+        _ = try agent("com.example.script", program: script.path)
+        let result = engine.check()
+        let severity = Dictionary(uniqueKeysWithValues: result.changes.map { ($0.item.name, $0.severity) })
+        XCTAssertEqual(severity, ["com.example.apple": .low, "com.example.script": .high])
+        let notes = Attention.notes(snapshot: result.snapshot, changes: result.changes, preferences: Preferences(), lastCheck: Date())
+        XCTAssertEqual(notes.map(\.severity), [.high, .low])
+    }
+
+    func testOlderFilesKeepWorking() throws {
+        let preferences = try JSONDecoder().decode(Preferences.self, from: Data(#"{"intervalMinutes":15,"muted":["a"]}"#.utf8))
+        XCTAssertEqual(preferences.intervalMinutes, 15)
+        XCTAssertEqual(preferences.muted, ["a"])
+        XCTAssertEqual(preferences.notifyFrom, .low)
+
+        var silent = Preferences()
+        silent.notifyFrom = nil
+        XCTAssertNil(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(silent)).notifyFrom)
+
+        var entry = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            Change(date: Date(), kind: .added, item: Item(category: .cron, key: "k", name: "n")))) as? [String: Any])
+        entry["severity"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(Change.self, from: JSONSerialization.data(withJSONObject: entry)).severity, .medium)
+    }
+
     func testParsers() {
         let sysext = "1 extension(s)\n--- com.apple.system_extension.driver_extension\nenabled\tactive\tteamID\tbundleID (version)\tname\t[state]\n*\t*\tABCDE12345\tcom.example.driver (6.0.0/6)\tcom.example.driver\t[activated enabled]\n"
         let parsed = Collectors.parseSystemExtensions(sysext)

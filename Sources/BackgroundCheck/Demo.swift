@@ -21,7 +21,7 @@ enum Demo {
         _ = agent(.launchAgentUser, "com.northwind.sync.agent", "/Applications/Northwind Sync.app/Contents/MacOS/SyncAgent", northwind)
         _ = agent(.launchAgentUser, "com.harboraudio.updater", "/Applications/Harbor.app/Contents/Helpers/Updater", harbor)
         let odd = agent(.launchAgentUser, "com.quickconvert.helper", "/Users/sam/.local/share/qc/helper", .unsigned)
-        _ = agent(.launchAgentSystem, "com.northwind.menu", "/Applications/Northwind Sync.app/Contents/MacOS/Menu", northwind)
+        let menu = agent(.launchAgentSystem, "com.northwind.menu", "/Applications/Northwind Sync.app/Contents/MacOS/Menu", northwind)
         _ = agent(.launchDaemon, "com.northwind.sync.daemon", "/Library/PrivilegedHelperTools/com.northwind.sync.helper", northwind)
         _ = agent(.launchDaemon, "com.harboraudio.driver.loader", "/Library/Audio/Plug-Ins/HAL/Harbor.driver/Contents/MacOS/Loader", harbor)
         add(Item(category: .helper, key: "h", name: "com.northwind.sync.helper", path: "/Library/PrivilegedHelperTools/com.northwind.sync.helper"), northwind)
@@ -61,8 +61,9 @@ enum Demo {
         model.signers = signers
         model.lastCheck = now.addingTimeInterval(-240)
         model.changes = [
-            Change(date: now.addingTimeInterval(-1_500), kind: .added, item: odd),
+            Change(date: now.addingTimeInterval(-1_500), kind: .added, item: odd, severity: .high),
             Change(date: now.addingTimeInterval(-9_000), kind: .added, item: coupon),
+            Change(date: now.addingTimeInterval(-9_050), kind: .changed, item: menu, previous: "b", severity: .low),
             Change(date: now.addingTimeInterval(-9_100), kind: .changed, item: screen, previous: "closed"),
             Change(date: now.addingTimeInterval(-100_000), kind: .removed, item: old),
             Change(date: now.addingTimeInterval(-270_000), kind: .changed, item: zshrc, previous: "b"),

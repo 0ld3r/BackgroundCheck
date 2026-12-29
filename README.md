@@ -1,38 +1,36 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="BackgroundCheck icon">
+
 # BackgroundCheck
 
-A small Mac menu bar app that tells you when something arranges to start by itself, when a browser gets a new extension, or when a security setting changes. Startup items you don't want can be moved to the Trash from the list.
+**Know when something starts running by itself on your Mac.**
 
-<img src="docs/screenshots/menu.png" width="412" alt="The menu bar view: three things to review, counts of startup items, extensions and security settings, and recent changes">
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-0A7D5F?style=flat-square)
+![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-2B323D?style=flat-square)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2F5FD0?style=flat-square)](LICENSE)
 
-BackgroundCheck is not an antivirus. It doesn't scan files, block anything or decide what is malicious. It shows what is there and what changed, and the judgement is yours.
+[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Removing things](#removing-things) · [Privacy](#privacy)
 
-## What it watches
+<img src="docs/screenshots/hero.png" width="860" alt="The menu bar view in front of the main window, listing startup items with their signers">
 
-| | |
-|---|---|
-| **Startup** | Launch agents and daemons, privileged helpers, login plug-ins, kernel and system extensions |
-| **Extensions** | Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox and Safari, listed by browser profile |
-| **Security** | FileVault, Firewall, System Integrity Protection, Gatekeeper, automatic updates, Remote Login, Screen Sharing, File Sharing |
-| **Files** | Shell startup files, crontab, SSH authorized keys, `/etc/hosts` |
-| **Management** | Configuration profiles and MDM enrolment |
+</div>
 
-The first check records what is already on your Mac without raising alerts. After that you hear only about changes. New files in the startup folders are noticed within seconds, everything else on a schedule you choose (hourly by default).
+BackgroundCheck sits in the menu bar and tells you when an app installs something that starts by itself, when a browser gets a new extension, or when a security setting changes. If you don't want a startup item, you can move it to the Trash from the list.
 
-For each startup item you see the program it runs and who signed it. Unsigned programs and broken signatures are marked.
+> [!NOTE]
+> This is not an antivirus. It doesn't scan files, block anything or decide what is malicious. It shows what is there and what changed, and the judgement is yours.
 
-<img src="docs/screenshots/startup.png" width="612" alt="The Startup view: launch agents and daemons with their program paths, signers and a Remove button">
+## Features
 
-## What it doesn't see
-
-- Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
-- Anything that doesn't try to stay on your Mac, such as a program you run once.
-- Changes made and undone between two checks.
-
-It also runs with your own user rights. Malware running as the same user could quit it or edit its records, so treat it as an early notice rather than a line of defence.
+| | | | |
+|:-:|---|:-:|---|
+| <img src="docs/icons/startup.svg" width="40" alt=""> | **Startup items**<br>New launch agents, daemons and helpers, noticed within seconds | <img src="docs/icons/extensions.svg" width="40" alt=""> | **Browser extensions**<br>Eight browsers, listed by profile |
+| <img src="docs/icons/security.svg" width="40" alt=""> | **Security settings**<br>FileVault, Firewall, Gatekeeper and seven more | <img src="docs/icons/files.svg" width="40" alt=""> | **Sensitive files**<br>Shell startup files, cron, SSH keys, hosts |
+| <img src="docs/icons/signer.svg" width="40" alt=""> | **Who made it**<br>The developer who signed each program | <img src="docs/icons/priority.svg" width="40" alt=""> | **Priorities**<br>What matters most is listed first |
+| <img src="docs/icons/undo.svg" width="40" alt=""> | **Reversible**<br>Removed items go to the Trash | <img src="docs/icons/private.svg" width="40" alt=""> | **Stays on your Mac**<br>No account, no analytics |
 
 ## Install
-
-Requires macOS 13 or later, on Apple silicon or Intel. Developed and tested on macOS 26.
 
 ```sh
 brew install --cask 0ld3r/tap/backgroundcheck
@@ -40,21 +38,60 @@ brew install --cask 0ld3r/tap/backgroundcheck
 
 Or download the zip from [Releases](https://github.com/0ld3r/BackgroundCheck/releases/latest), unpack it and drag the app to Applications. Releases are signed with a Developer ID and notarized by Apple.
 
-## How removing works
+Requires macOS 13 or later. Developed and tested on macOS 26.
 
-**Startup items** go to the Trash, so you can put them back. A launch agent is also stopped. A daemon keeps running until the next restart. For items outside your home folder, Finder does the move and asks for your password. BackgroundCheck never sees the password and has no helper running as root.
+## What it watches
 
-Only files directly inside the startup folders can be removed. Symbolic links in system folders are left alone, because Finder would delete the file they point to.
+| | |
+|---|---|
+| **Startup** | Launch agents and daemons, privileged helpers, login plug-ins, kernel and system extensions |
+| **Extensions** | Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox, Safari |
+| **Security** | FileVault, Firewall, System Integrity Protection, Gatekeeper, automatic updates, Remote Login, Screen Sharing, File Sharing |
+| **Files** | Shell startup files, crontab, SSH authorized keys, `/etc/hosts` |
+| **Management** | Configuration profiles and MDM enrolment |
 
-**Browser extensions** are removed in the browser. The button opens the extension's page in the right profile, and you remove it there. Deleting the files directly would leave the browser with a broken entry.
+The first check records what is already on your Mac without raising alerts. After that you hear only about changes. Startup folders are watched all the time, everything else is checked on a schedule you choose (hourly by default).
+
+<p align="center">
+<img src="docs/screenshots/extensions.png" width="49%" alt="Browser extensions listed by browser and profile">
+<img src="docs/screenshots/security.png" width="49%" alt="Security settings with their current state">
+</p>
+
+<details>
+<summary><b>What it doesn't see</b></summary>
+<br>
+
+- Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
+- Anything that doesn't try to stay on your Mac, such as a program you run once.
+- Changes made and undone between two checks.
+
+It runs with your own user rights. Malware running as the same user could quit it or edit its records, so treat it as an early notice rather than a line of defence.
+
+</details>
+
+## Priorities
+
+| | |
+|---|---|
+| 🔴 **High** | A new startup item that is unsigned, tampered with or just a script. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off. |
+| 🟠 **Medium** | A startup item from a developer who is new on this Mac. A new browser extension. Firewall off, or remote access opened. |
+| ⚪️ **Low** | An update from a developer you already have. Apple's own software. Something removed. |
+
+In Settings you choose which of these send a notification. The priority says how soon something deserves a look, not whether it is harmful.
+
+## Removing things
+
+**Startup items** go to the Trash, so you can put them back. A launch agent is also stopped. A daemon keeps running until the next restart.
+
+For items outside your home folder, Finder does the move. macOS asks once whether BackgroundCheck may control Finder, and Finder asks for your password. BackgroundCheck never sees the password and has no helper running as root.
+
+**Browser extensions** are removed in the browser. The button opens the extension's page in the right profile.
 
 Removing a startup item doesn't uninstall the app that created it, and the app may add it back the next time it runs. If it does, you get a notification.
 
 ## Privacy
 
-Everything stays on your Mac, in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports.
-
-The app makes one kind of network request: once a day it asks GitHub for the latest version number. You can turn that off in Settings.
+Everything stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off.
 
 ## Build from source
 
@@ -66,17 +103,7 @@ swift test
 open build/BackgroundCheck.app
 ```
 
-To try it without touching your real data, point it at another folder:
-
-```sh
-BACKGROUNDCHECK_HOME=/tmp/trial build/BackgroundCheck.app/Contents/MacOS/BackgroundCheck --check
-```
-
-The screenshots use made-up data and are drawn by the app itself: `--render docs/screenshots --lang en`.
-
-## Translations
-
-The interface is in English and Finnish. To add a language, copy `Resources/fi.lproj/Localizable.strings` to a folder named after your language code, translate the right-hand side, and add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`.
+The interface is in English and Finnish. To add a language, copy `Resources/fi.lproj` to a folder named after your language code, translate the right-hand side, and add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`.
 
 ## See also
 

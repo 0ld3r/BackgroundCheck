@@ -54,10 +54,23 @@ public final class Engine: @unchecked Sendable {
             store.save(next)
             return CheckResult(baselineCreated: true, changes: [], snapshot: next, failures: failures)
         }
-        let changes = Engine.diff(old: old, new: next, now: now)
+        let changes = rated(Engine.diff(old: old, new: next, now: now), before: old)
         store.append(changes)
         store.save(next)
         return CheckResult(baselineCreated: false, changes: changes, snapshot: next, failures: failures)
+    }
+
+    private func rated(_ changes: [Change], before old: Snapshot) -> [Change] {
+        guard !changes.isEmpty else { return [] }
+        let teams = old.items.values.compactMap(\.signedFile).compactMap { path -> String? in
+            guard case .developer(_, let team) = Signature.signer(ofFileAt: path), !team.isEmpty else { return nil }
+            return team
+        }
+        return changes.map { change in
+            var change = change
+            change.severity = .of(change, signer: change.item.signedFile.map(Signature.signer), knownTeams: Set(teams))
+            return change
+        }
     }
 
     public static func diff(old: Snapshot, new: Snapshot, now: Date) -> [Change] {
@@ -91,6 +104,14 @@ public enum Note: Identifiable, Hashable, Sendable {
         case .stale: return "stale"
         }
     }
+
+    public var severity: Severity {
+        switch self {
+        case .setting(let item): return .ofSetting(item.name)
+        case .change(let change): return change.severity
+        case .stale: return .medium
+        }
+    }
 }
 
 public enum Attention {
@@ -98,7 +119,7 @@ public enum Attention {
 
     /// A setting in the wrong state, a watcher that has stopped, and anything added or changed in
     /// the last week that is still there and that the user has neither reviewed nor muted.
-    /// `changes` is newest first.
+    /// `changes` is newest first. The most severe notes come first.
     public static func notes(snapshot: Snapshot?, changes: [Change], preferences: Preferences,
                              lastCheck: Date?, now: Date = Date()) -> [Note] {
         var notes: [Note] = []
@@ -117,6 +138,6 @@ public enum Attention {
                   !preferences.muted.contains(change.item.id) else { continue }
             notes.append(.change(change))
         }
-        return notes
+        return Severity.allCases.reversed().flatMap { level in notes.filter { $0.severity == level } }
     }
 }

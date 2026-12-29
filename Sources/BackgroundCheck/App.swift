@@ -65,7 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 struct MenuIcon: View {
     @ObservedObject var model: AppModel
     var body: some View {
-        Image(systemName: model.notes.isEmpty ? "checkmark.shield" : "exclamationmark.shield.fill")
+        Image(nsImage: Mark.menuBarImage(alert: !model.notes.isEmpty))
+            .accessibilityLabel(model.notes.isEmpty ? L("All clear") : L("%d things to review", model.notes.count))
     }
 }
 
@@ -150,26 +151,37 @@ enum CommandLineMode {
             let folder = URL(fileURLWithPath: directory)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             save(framed(PopoverView(model: model)), to: folder.appendingPathComponent("menu.png"))
+            save(hero(model), to: folder.appendingPathComponent("hero.png"))
             for tab in MainView.Tab.allCases {
                 save(framed(MainView(model: model, tab: tab, scrolls: false)), to: folder.appendingPathComponent("\(tab.rawValue).png"))
             }
             exit(0)
         }
         if let file = value(after: "--icon") {
-            save(AppIcon().frame(width: 1024, height: 1024), to: URL(fileURLWithPath: file), scale: 1)
+            let look = value(after: "--look").flatMap(AppIcon.Look.init) ?? .green
+            save(AppIcon(look: look).frame(width: 1024, height: 1024), to: URL(fileURLWithPath: file), scale: 1)
             exit(0)
         }
     }
 
     static func framed<V: View>(_ view: V) -> some View {
         view
-            .background(Color(nsColor: .windowBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .compositingGroup()
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+            .modifier(Panel())
             .padding(36)
             .background(LinearGradient(colors: [Color(red: 0.90, green: 0.93, blue: 0.97), Color(red: 0.84, green: 0.89, blue: 0.94)],
                                        startPoint: .top, endPoint: .bottom))
+            .environment(\.colorScheme, .light)
+    }
+
+    /// The wide picture at the top of the README: the menu next to the window.
+    static func hero(_ model: AppModel) -> some View {
+        HStack(alignment: .top, spacing: 28) {
+            PopoverView(model: model).modifier(Panel())
+            MainView(model: model, scrolls: false).frame(height: 514, alignment: .top).modifier(Panel())
+        }
+            .padding(48)
+            .background(LinearGradient(colors: [Color(red: 0.72, green: 0.90, blue: 0.82), Color(red: 0.45, green: 0.74, blue: 0.66)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing))
             .environment(\.colorScheme, .light)
     }
 
@@ -185,17 +197,12 @@ enum CommandLineMode {
     }
 }
 
-struct AppIcon: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 185, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.20, green: 0.78, blue: 0.52), Color(red: 0.07, green: 0.52, blue: 0.42)],
-                                     startPoint: .top, endPoint: .bottom))
-                .padding(100)
-                .shadow(color: .black.opacity(0.25), radius: 18, y: 12)
-            Image(systemName: "checkmark.shield.fill")
-                .font(.system(size: 430, weight: .medium))
-                .foregroundStyle(.white)
-        }
+private struct Panel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
     }
 }

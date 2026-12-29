@@ -116,7 +116,9 @@ final class AppModel: ObservableObject {
             checking = false
             if !result.changes.isEmpty {
                 changes = store.loadChanges()
-                notify(result.changes.filter { !preferences.muted.contains($0.item.id) })
+                notify(result.changes.filter { change in
+                    !preferences.muted.contains(change.item.id) && preferences.notifyFrom.map { change.severity >= $0 } ?? false
+                })
             }
             refreshSigners()
         }
@@ -140,9 +142,10 @@ final class AppModel: ObservableObject {
     }
 
     private func notify(_ changes: [Change]) {
-        guard preferences.notify, !changes.isEmpty, Bundle.main.bundleIdentifier != nil else { return }
+        guard !changes.isEmpty, Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = changes.count == 1 ? L("1 change on this Mac") : L("%d changes on this Mac", changes.count)
+        let changes = changes.sorted { $0.severity > $1.severity }
         content.body = changes.prefix(4).map(describe).joined(separator: "\n")
             + (changes.count > 4 ? "\n" + L("and %d more", changes.count - 4) : "")
         if preferences.sound { content.sound = .default }
