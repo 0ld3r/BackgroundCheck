@@ -17,8 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon on macOS 15, 26 and 27, and Intel on 26.
-        runner: [macos-15, macos-26, macos-26-intel, xcode-27]
+        # GitHub is short of Apple silicon machines and cancels jobs that wait 15 minutes, so a change
+        # runs on Intel only. Started by hand, before a release, the tests run on macOS 15, 26 and 27 too.
+        runner: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel", "macos-15", "macos-26", "xcode-27"]' || '["macos-26-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
