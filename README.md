@@ -6,9 +6,9 @@
 
 **Know when something starts running by itself on your Mac.**
 
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-0A7D5F?style=flat-square)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-0A66FF?style=flat-square)
 ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-2B323D?style=flat-square)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2F5FD0?style=flat-square)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-00167F?style=flat-square)](LICENSE)
 
 [Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Removing things](#removing-things) · [Privacy](#privacy)
 

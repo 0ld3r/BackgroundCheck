@@ -158,8 +158,7 @@ enum CommandLineMode {
             exit(0)
         }
         if let file = value(after: "--icon") {
-            let look = value(after: "--look").flatMap(AppIcon.Look.init) ?? .green
-            save(AppIcon(look: look).frame(width: 1024, height: 1024), to: URL(fileURLWithPath: file), scale: 1)
+            save(AppIcon().frame(width: 1024, height: 1024), to: URL(fileURLWithPath: file), scale: 1)
             exit(0)
         }
     }
@@ -180,7 +179,7 @@ enum CommandLineMode {
             MainView(model: model, scrolls: false).frame(height: 505, alignment: .top).modifier(Panel())
         }
             .padding(48)
-            .background(LinearGradient(colors: [Color(red: 0.72, green: 0.90, blue: 0.82), Color(red: 0.45, green: 0.74, blue: 0.66)],
+            .background(LinearGradient(colors: [Color(red: 0.80, green: 0.92, blue: 1.0), Color(red: 0.47, green: 0.71, blue: 0.98)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing))
             .environment(\.colorScheme, .light)
     }
