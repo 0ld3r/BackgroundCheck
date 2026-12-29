@@ -36,7 +36,7 @@ public enum Severity: Int, Codable, Comparable, CaseIterable, Sendable {
             case .apple: return .low
             case .developer(_, let team) where knownTeams.contains(team): return .low
             case .developer: return .medium
-            // Not signed, signed without an identity, tampered with, or a script nobody signs.
+            // Not signed, signed without an identity, tampered with, a script nobody signs, or missing.
             default: return .high
             }
         default: return .medium

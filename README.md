@@ -73,7 +73,7 @@ It runs with your own user rights. Malware running as the same user could quit i
 
 | | |
 |---|---|
-| 🔴 **High** | A new startup item that is unsigned, tampered with or just a script. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off. |
+| 🔴 **High** | A new startup item that is unsigned, tampered with, a script, or can't be checked. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off. |
 | 🟠 **Medium** | A startup item from a developer who is new on this Mac. A new browser extension. Firewall off, or remote access opened. |
 | ⚪️ **Low** | An update from a developer you already have. Apple's own software. Something removed. |
 
