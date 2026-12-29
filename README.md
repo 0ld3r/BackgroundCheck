@@ -32,7 +32,7 @@ BackgroundCheck sits in the menu bar and tells you when an app installs somethin
 
 ## Install
 
-**[Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest)**, unpack the zip and drag BackgroundCheck to Applications. It is signed with a Developer ID and notarized by Apple.
+**[Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest)**, open it and drag BackgroundCheck to Applications. It is signed with a Developer ID and notarized by Apple.
 
 Or with [Homebrew](https://brew.sh):
 
@@ -64,7 +64,8 @@ The first check records what is already on your Mac without raising alerts. Afte
 <br>
 
 - Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
-- Browser extensions loaded unpacked in developer mode.
+- Browser extensions loaded unpacked in developer mode, and the parts Chrome and Edge install for themselves and hide from their own extension list.
+- New versions of an extension, or of a program from the same developer.
 - Anything that doesn't try to stay on your Mac, such as a program you run once.
 - Changes made and undone between two checks.
 
@@ -84,7 +85,7 @@ In Settings you choose which of these send a notification. The priority says how
 
 ## Reviewing
 
-Whatever is new or needs attention is listed at the top of the window and in the menu. *Start review* goes through the list one item at a time: what it does, who signed it and which file it belongs to. Keep it, remove it or leave it for later. If something you kept changes, you are asked again.
+Whatever is new or needs attention is listed at the top of the window and in the menu. *Start review* goes through the list one item at a time: what it does, who signed it and which file it belongs to. Keep it, remove it or leave it for later. You are asked again if its startup file, its signer or the setting changes, or if it goes away and comes back. What rates high stays on the list until you decide, the rest for a week.
 
 <p align="center">
 <img src="docs/screenshots/review.png" width="60%" alt="One new startup item with its program, signer and file, and buttons to keep or remove it">
@@ -109,10 +110,13 @@ Everything stays in `~/Library/Application Support/BackgroundCheck`. There are n
 You need Xcode 15 or later.
 
 ```sh
-swift test
+git clone https://github.com/0ld3r/BackgroundCheck.git
+cd BackgroundCheck
 ./scripts/build-app.sh
 open build/BackgroundCheck.app
 ```
+
+`swift test` runs the tests.
 
 The interface is in English and Finnish. To add a language, copy `Resources/fi.lproj` to a folder named after your language code, translate the right-hand side, and add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`.
 

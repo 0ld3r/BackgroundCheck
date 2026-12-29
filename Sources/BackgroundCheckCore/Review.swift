@@ -35,6 +35,12 @@ extension Note {
 }
 
 extension Preferences {
+    /// Marks the listed changes as seen. By id and not by time: a check that is still running may be
+    /// about to add something the user has not seen.
+    public mutating func keepChanges(in notes: [Note]) {
+        for case .change(let change) in notes { kept.insert(Note.change(change).id) }
+    }
+
     /// Drops decisions that no longer apply: a setting that was accepted as off and has since been on
     /// is news again when it is switched off.
     public mutating func forgetSettledReviews(snapshot: Snapshot, changes: [Change]) {

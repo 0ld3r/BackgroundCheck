@@ -152,7 +152,8 @@ public enum Attention {
     public static let window: TimeInterval = 7 * 86_400
 
     /// A setting in the wrong state, a watcher that has stopped, and anything added or changed in
-    /// the last week that is still there and that the user has neither reviewed nor muted.
+    /// the last week that is still there and that the user has neither reviewed nor muted. What rates
+    /// high waits until it is reviewed, however long that takes.
     /// `changes` is newest first. The most severe notes come first.
     public static func notes(snapshot: Snapshot?, changes: [Change], preferences: Preferences,
                              lastCheck: Date?, failed: [WatchGroup] = [], now: Date = Date()) -> [Note] {
@@ -167,9 +168,10 @@ public enum Attention {
         if lastCheck.map({ now.timeIntervalSince($0) > staleAfter }) ?? true { notes.append(.stale(lastCheck)) }
 
         var seen = Set<String>()
-        let since = max(preferences.reviewedAt, now.addingTimeInterval(-window))
+        let recent = now.addingTimeInterval(-window)
         for change in changes where seen.insert(change.item.id).inserted {
-            guard change.kind != .removed, change.item.category != .setting, change.date > since,
+            guard change.kind != .removed, change.item.category != .setting, change.date > preferences.reviewedAt,
+                  change.date > recent || change.severity == .high,
                   !preferences.muted.contains(change.item.id) else { continue }
             notes.append(.change(change))
         }

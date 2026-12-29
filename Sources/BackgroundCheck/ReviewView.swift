@@ -53,6 +53,8 @@ struct ReviewView: View {
     let remove: (Item) -> Void
     let skip: () -> Void
     let close: () -> Void
+    /// The note whose buttons work. Without the pause a double-click would also decide the next one, unseen.
+    @State private var decidable: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -79,8 +81,8 @@ struct ReviewView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(facts(item), id: \.title) { fact($0) }
                 }
-                if let message = model.message {
-                    Text(message).font(.callout).foregroundStyle(.orange)
+                if let message = model.message, message.item == item.id {
+                    Text(message.text).font(.callout).foregroundStyle(.orange)
                 }
                 HStack(spacing: 8) {
                     Button(L("Keep")) { model.keep(note) }.buttonStyle(PillButtonStyle())
@@ -88,9 +90,14 @@ struct ReviewView: View {
                     Spacer()
                     Button(L("Later"), action: skip).buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
                 }
+                .allowsHitTesting(decidable == note.id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: note.id) {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { decidable = note.id }
+        }
         // Removing an extension or changing a setting happens in another app: look again on the way back.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.check() }
     }
@@ -126,7 +133,7 @@ struct ReviewView: View {
             facts.append(Fact(title: item.program == nil ? L("Details") : L("Runs"), value: item.detail))
         }
         if let signer = signerText(item.signer) { facts.append(Fact(title: L("Signed by"), value: signer.text, warning: signer.warning)) }
-        if let path = item.path { facts.append(Fact(title: L("File"), value: path)) }
+        if let path = item.path { facts.append(Fact(title: L("File"), value: clean(path))) }
         if case .change(let change) = note {
             facts.append(Fact(title: change.kind == .added ? L("Added") : L("Changed"), value: Format.full(change.date)))
         }

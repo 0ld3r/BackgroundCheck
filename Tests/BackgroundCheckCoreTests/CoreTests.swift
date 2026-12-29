@@ -197,6 +197,25 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(ReviewQueue([.incomplete([.browsers]), .stale(nil)]))
     }
 
+    func testNothingLeavesTheListUnseen() {
+        let now = Date()
+        func change(_ key: String, _ severity: Severity, minutesAgo: Double) -> Change {
+            Change(date: now.addingTimeInterval(-minutesAgo * 60), kind: .added, item: Item(category: .cron, key: key, name: key), severity: severity)
+        }
+        func ids(_ changes: [Change], _ preferences: Preferences) -> [String] {
+            Attention.notes(snapshot: nil, changes: changes, preferences: preferences, lastCheck: now, now: now).compactMap(\.item?.name)
+        }
+        let seen = change("seen", .medium, minutesAgo: 5)
+        var preferences = Preferences()
+        preferences.keepChanges(in: [.change(seen), .stale(nil)])
+        XCTAssertEqual(ids([seen], preferences), [])
+        // A check that was running when the list was marked as reviewed dates its findings to its start.
+        XCTAssertEqual(ids([change("late", .medium, minutesAgo: 1), seen], preferences), ["late"])
+
+        let month = 30 * 24 * 60.0
+        XCTAssertEqual(ids([change("low", .low, minutesAgo: month), change("high", .high, minutesAgo: month)], Preferences()), ["high"])
+    }
+
     func testKeepingCoversOnlyWhatWasSeen() {
         let off = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
         let on = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "on", fingerprint: "on")
@@ -487,12 +506,15 @@ final class CoreTests: XCTestCase {
     }
 
     func testPartsOfTheBrowserItselfAreNotListed() throws {
-        let extensions = env.home.appendingPathComponent("Library/Application Support/Google/Chrome/Default/Extensions")
-        let own = String(repeating: "a", count: 32)
-        for id in [own, "nmmhkkegccagdldgiimedpiccmgmieda", "jmjflgjpcpepeafmmgdpfkogkghcpiha"] {
-            try FileManager.default.createDirectory(at: extensions.appendingPathComponent(id), withIntermediateDirectories: true)
+        let (payments, text) = ("nmmhkkegccagdldgiimedpiccmgmieda", "jmjflgjpcpepeafmmgdpfkogkghcpiha")
+        for browser in ["Google/Chrome", "Microsoft Edge"] {
+            for id in [payments, text] {
+                let folder = env.home.appendingPathComponent("Library/Application Support/\(browser)/Default/Extensions/\(id)")
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
         }
-        XCTAssertEqual(try Collectors.browserExtensions(env).map(\.detail), [own])
+        // Each is a part of one browser only. Anywhere else it is an extension like any other.
+        XCTAssertEqual(try Collectors.browserExtensions(env).map { [$0.browser, $0.detail] }, [["Chrome", text], ["Edge", payments]])
     }
 
     func testChromiumExtensionNameUsesDefaultLocale() throws {

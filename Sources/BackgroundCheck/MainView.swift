@@ -35,11 +35,13 @@ struct MainView: View {
         Group {
             if let review, let (note, number) = review.current(in: model.notes) {
                 ReviewView(model: model, note: note, number: number, total: review.ids.count,
-                           remove: { removing = $0 }, skip: { model.message = nil; self.review?.skip(note) }, close: { self.review = nil })
+                           remove: { removing = $0 }, skip: { self.review?.skip(note) }, close: { self.review = nil })
             } else {
                 overview
             }
         }
+        // A finished round must not open again by itself when something in it comes back.
+        .onChange(of: review?.current(in: model.notes) == nil) { finished in if finished { review = nil } }
         .padding(18)
         .frame(width: 540)
         .frame(minHeight: scrolls ? 520 : nil, alignment: .top)
@@ -47,7 +49,7 @@ struct MainView: View {
             Button(L("Move to Trash"), role: .destructive) { if let item = removing { model.remove(item) } }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(removing?.path ?? "")
+            Text(clean(removing?.path ?? ""))
         }
         .alert(L("Reset the baseline?"), isPresented: $resetting) {
             Button(L("Reset"), role: .destructive) { model.resetBaseline() }
@@ -72,7 +74,7 @@ struct MainView: View {
             ReviewList(model: model) { review = ReviewQueue(model.notes) }
             Choice(options: Tab.allCases.map { ($0, L($0.title)) }, selection: $tab)
             if let message = model.message {
-                Text(message).font(.callout).foregroundStyle(.orange)
+                Text(message.text).font(.callout).foregroundStyle(.orange)
             }
             if scrolls {
                 ScrollView { content.padding(.bottom, 10) }

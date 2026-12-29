@@ -176,6 +176,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var sound = true
     public var groups: Set<WatchGroup> = Set(WatchGroup.allCases)
     public var muted: Set<String> = []
+    /// Changes up to this moment have been reviewed. Newer decisions are in `kept`.
     public var reviewedAt = Date.distantPast
     /// Notes the user has looked at one by one and decided to keep.
     public var kept: Set<String> = []

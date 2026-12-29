@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "BackgroundCheckCore"),
         .executableTarget(name: "BackgroundCheck", dependencies: ["BackgroundCheckCore"]),
+        .testTarget(name: "BackgroundCheckTests", dependencies: ["BackgroundCheck", "BackgroundCheckCore"]),
         .testTarget(name: "BackgroundCheckCoreTests", dependencies: ["BackgroundCheckCore"]),
     ]
 )

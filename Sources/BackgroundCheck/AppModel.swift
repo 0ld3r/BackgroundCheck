@@ -11,11 +11,17 @@ final class AppModel: ObservableObject {
     @Published var lastCheck: Date?
     @Published var checking = false
     @Published var failedGroups: [WatchGroup] = []
-    @Published var message: String?
+    @Published var message: Message?
     @Published var availableUpdate: String?
     /// Answer to the last check the user asked for.
     @Published var updateStatus: String?
     @Published var launchAtLogin = false
+
+    struct Message {
+        var text: String
+        /// The item it is about, so that it is never read as advice about another one.
+        var item: String?
+    }
 
     let store: Store
     let engine: Engine
@@ -135,6 +141,7 @@ final class AppModel: ObservableObject {
             snapshot = result.snapshot
             lastCheck = Date()
             checking = false
+            if let item = message?.item, result.snapshot.items[item] == nil { message = nil }
             failedGroups = WatchGroup.allCases.filter { group in result.failures.contains { $0.group == group } }
             if !result.changes.isEmpty {
                 changes = store.loadChanges()
@@ -186,12 +193,9 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
-    func markReviewed() { update { $0.reviewedAt = Date() } }
+    func markReviewed() { update { $0.keepChanges(in: notes) } }
 
-    func keep(_ note: Note) {
-        message = nil
-        update { $0.kept.insert(note.id) }
-    }
+    func keep(_ note: Note) { update { $0.kept.insert(note.id) } }
 
     func toggleMute(_ item: Item) {
         update { if !$0.muted.insert(item.id).inserted { $0.muted.remove(item.id) } }
@@ -202,14 +206,15 @@ final class AppModel: ObservableObject {
         message = nil
         Task {
             let error = await Task.detached { Removal.remove(item) }.value
+            @MainActor func say(_ text: String) { message = Message(text: text, item: item.id) }
             switch error {
             case nil, .cancelled: message = nil
-            case .notAllowed: message = L("This item cannot be removed from here.")
-            case .symbolicLink: message = L("This item is a link. Remove it in Finder.")
+            case .notAllowed: say(L("This item cannot be removed from here."))
+            case .symbolicLink: say(L("This item is a link. Remove it in Finder."))
             case .finderNotAllowed:
-                message = L("BackgroundCheck may not control Finder. Move the item to the Trash in the Finder window that opened.")
+                say(L("BackgroundCheck may not control Finder. Move the item to the Trash in the Finder window that opened."))
                 reveal(item)
-            case .failed(let text): message = L("Could not remove the item.") + " " + text
+            case .failed(let text): say(L("Could not remove the item.") + " " + text)
             }
             check()
         }
@@ -244,7 +249,7 @@ final class AppModel: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            message = L("Could not change the login item.") + " " + error.localizedDescription
+            message = Message(text: L("Could not change the login item.") + " " + error.localizedDescription)
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
