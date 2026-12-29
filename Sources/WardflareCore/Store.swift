@@ -30,7 +30,12 @@ public final class Store: @unchecked Sendable {
             self.directory = FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support/Wardflare")
         }
-        try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
+    }
+
+    /// The folder is created by the first write, so opening the app with made-up data leaves no trace.
+    private func write(_ data: Data, to url: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
     }
 
     private var snapshotURL: URL { directory.appendingPathComponent("snapshot.json") }
@@ -52,7 +57,7 @@ public final class Store: @unchecked Sendable {
     }
 
     public func save(_ snapshot: Snapshot) {
-        if let data = try? encoder.encode(snapshot) { try? data.write(to: snapshotURL, options: .atomic) }
+        if let data = try? encoder.encode(snapshot) { write(data, to: snapshotURL) }
     }
 
     public func loadPreferences() -> Preferences {
@@ -60,7 +65,7 @@ public final class Store: @unchecked Sendable {
     }
 
     public func save(_ preferences: Preferences) {
-        if let data = try? encoder.encode(preferences) { try? data.write(to: preferencesURL, options: .atomic) }
+        if let data = try? encoder.encode(preferences) { write(data, to: preferencesURL) }
     }
 
     public func append(_ changes: [Change]) {
@@ -75,7 +80,7 @@ public final class Store: @unchecked Sendable {
             try? handle.write(contentsOf: Data(text.utf8))
             if size > 2_000_000 { trim() }
         } else {
-            try? Data(text.utf8).write(to: changesURL, options: .atomic)
+            write(Data(text.utf8), to: changesURL)
         }
     }
 

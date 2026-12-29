@@ -467,6 +467,7 @@ final class CoreTests: XCTestCase {
 
     func testADamagedFileIsSetAside() throws {
         let store = Store(directory: temp.appendingPathComponent("data"))
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         let file = store.directory.appendingPathComponent("snapshot.json")
         try Data("{ half".utf8).write(to: file)
         XCTAssertNil(store.loadSnapshot())

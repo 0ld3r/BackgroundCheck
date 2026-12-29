@@ -14,4 +14,14 @@ final class TrialRunTests: XCTestCase {
         XCTAssertFalse(asked)
         XCTAssertFalse(model.launchAtLogin)
     }
+
+    func testDemoModeLeavesTheDataFolderAlone() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        setenv("WARDFLARE_HOME", folder.path, 1)
+        defer { unsetenv("WARDFLARE_HOME") }
+        let model = AppModel(demo: true)
+        model.update { $0.sound = false }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
 }
