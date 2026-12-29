@@ -4,6 +4,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+- Installs a new version when you choose it in the menu. Copies installed with Homebrew are still updated with Homebrew
 - Lists the startup items inside apps that use macOS's newer login item system
 - Tells when an update of a browser extension asks for more permissions or sites
 - Safari extensions are listed by name

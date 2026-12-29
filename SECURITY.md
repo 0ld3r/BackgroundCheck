@@ -18,7 +18,8 @@ Only the [latest release](https://github.com/0ld3r/Wardflare/releases/latest) ge
 - running code, or getting more rights, through a file the app reads
 - hiding a new startup item, extension or setting from a check that should have found it
 - a rating lower than the README promises
-- sending anything from the Mac other than the daily version check
+- sending anything from the Mac other than the daily version check and the download of an update you chose
+- installing an update that wasn't signed by the maintainer
 
 ## What doesn't
 

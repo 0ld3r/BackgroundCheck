@@ -1,6 +1,6 @@
 # How Wardflare works
 
-Wardflare compares what is on the Mac now with what was there at the last check, and tells you about the difference. It is a Swift package without dependencies or an Xcode project.
+Wardflare compares what is on the Mac now with what was there at the last check, and tells you about the difference. It is a Swift package without an Xcode project. The only dependency is [Sparkle](https://sparkle-project.org), which installs updates.
 
 ## The two halves
 
@@ -17,7 +17,7 @@ Wardflare compares what is on the Mac now with what was there at the last check,
 | `Removal.swift` | Checks that an item may be removed, and moves it to the Trash |
 | `Store.swift` | Reads and writes the files on disk |
 
-`Sources/Wardflare` is the SwiftUI app: the menu, the window, notifications and the daily version check. `AppModel.swift` connects it to the core. The icon and the README screenshots are drawn by the app itself, from made-up data in `Demo.swift`.
+`Sources/Wardflare` is the SwiftUI app: the menu, the window, notifications and updates. `AppModel.swift` connects it to the core, and `Updater.swift` to Sparkle. The icon and the README screenshots are drawn by the app itself, from made-up data in `Demo.swift`.
 
 ## A check
 
@@ -68,7 +68,7 @@ A file that can't be read is moved aside as `*.damaged.json` instead of being ov
 
 **A known signature doesn't excuse a command.** `/bin/sh` is signed by Apple, but what matters is the script it is given. Startup items that run a shell, an interpreter or a system tool always rate high.
 
-**One network request.** Once a day the app asks GitHub for the latest version number.
+**Network requests only for updates.** Once a day the app asks GitHub for the list of versions. A new version is downloaded when you choose to install it, and it has to be signed with the key whose public half is in the app.
 
 The app runs with your user rights, so malware running as you could quit it or edit its files. That is a limit of the design. [SECURITY.md](../SECURITY.md) says what counts as a vulnerability.
 
@@ -82,6 +82,6 @@ What the tests can't cover is the permission prompt for notifications, the passw
 
 ## Releases
 
-A release starts with `gh workflow run test.yml`, which tests the commit on every system. `scripts/release.sh` stops if that run hasn't passed. It then runs the tests here, builds for both architectures, signs the app, has it notarized by Apple and packs it into a disk image, which is signed and notarized too. It publishes nothing: at the end it prints the commands that do. `--dry-run` goes through the same steps without the certificate.
+A release starts with `gh workflow run test.yml`, which tests the commit on every system. `scripts/release.sh` stops if that run hasn't passed. It then runs the tests here, builds for both architectures, signs the app, has it notarized by Apple and packs it into a disk image, which is signed and notarized too. It also writes and signs `appcast.xml`, the list of versions that installed copies read from the latest release. It publishes nothing: at the end it prints the commands that do. `--dry-run` goes through the same steps without the certificate.
 
 Version numbers follow [Semantic Versioning](https://semver.org). The release notes are the version's section in [CHANGELOG.md](../CHANGELOG.md).

@@ -29,7 +29,7 @@ struct PopoverView: View {
                 }
             }
             if let version = model.availableUpdate {
-                Button(L("Version %@ is available", version)) { model.openReleasePage() }
+                Button(L("Version %@ is available", version)) { model.getUpdate() }
                     .buttonStyle(.plain).font(.callout).foregroundStyle(Color.accentColor)
             }
             HStack(spacing: 8) {

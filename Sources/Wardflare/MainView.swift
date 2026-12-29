@@ -207,9 +207,9 @@ struct SettingsView: View {
                 Text(L("Version %@", AppModel.version)).font(.callout).foregroundStyle(.secondary)
             }
             if let version = model.availableUpdate {
-                Button(L("Get version %@", version)) { model.openReleasePage() }.buttonStyle(SmallPillButtonStyle())
+                Button(L("Get version %@", version)) { model.getUpdate() }.buttonStyle(SmallPillButtonStyle())
             } else {
-                Button(model.updateStatus ?? L("Check now")) { model.checkForUpdate(force: true) }.buttonStyle(SmallPillButtonStyle())
+                Button(model.updateStatus ?? L("Check now")) { model.lookForUpdate() }.buttonStyle(SmallPillButtonStyle())
             }
             HStack(spacing: 18) {
                 Button("GitHub") { model.openProjectPage() }

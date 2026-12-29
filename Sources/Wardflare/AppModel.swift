@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
     let store: Store
     let engine: Engine
     let demo: Bool
+    private lazy var updater = Updater()
     private var timer: Timer?
     private var sources: [String: DispatchSourceFileSystemObject] = [:]
     private var pending: DispatchWorkItem?
@@ -298,27 +299,35 @@ final class AppModel: ObservableObject {
 
     // MARK: Updates
 
-    /// One request a day to GitHub's public API for the latest release tag. Nothing about this Mac is sent.
+    /// One request a day to GitHub for the list of versions. Nothing about this Mac is sent. A trial run doesn't
+    /// ask, because Sparkle would write to the preferences of the real app.
     func checkForUpdate(force: Bool = false) {
-        guard !demo, preferences.checkForUpdates || force,
-              force || Date().timeIntervalSince(preferences.lastUpdateCheck) > 86_400,
-              let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { return }
-        update { $0.lastUpdateCheck = Date() }
+        guard !demo, !Store.isTrial, preferences.checkForUpdates || force,
+              force || Date().timeIntervalSince(preferences.lastUpdateCheck) > 86_400 else { return }
         updateStatus = nil
-        Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String else {
-                if force { updateStatus = L("Could not check") }
-                return
+        updater.look { [weak self] answer in
+            guard let self else { return }
+            // Without a connection the next check tries again instead of waiting for a day.
+            if answer != .failed { update { $0.lastUpdateCheck = Date() } }
+            switch answer {
+            case .available(let version): availableUpdate = version
+            case .upToDate:
+                availableUpdate = nil
+                if force { updateStatus = L("Up to date") }
+            case .failed: if force { updateStatus = L("Could not check") }
             }
-            let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-            availableUpdate = latest.compare(Self.version, options: .numeric) == .orderedDescending ? latest : nil
-            if force { updateStatus = L("Up to date") }
         }
     }
 
-    func openReleasePage() {
-        if let url = URL(string: "https://github.com/\(Self.repository)/releases/latest") { NSWorkspace.shared.open(url) }
+    var isFromHomebrew: Bool { Updater.isFromHomebrew(Bundle.main.bundleURL) }
+
+    /// The user's own check. Homebrew updates the copies it has installed, so for those it only tells.
+    func lookForUpdate() {
+        guard !demo, !Store.isTrial else { return }
+        if isFromHomebrew { checkForUpdate(force: true) } else { updater.show() }
+    }
+
+    func getUpdate() {
+        if isFromHomebrew { openProjectPage("#update") } else { lookForUpdate() }
     }
 }

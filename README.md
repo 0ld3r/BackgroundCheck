@@ -44,13 +44,11 @@ Requires macOS 13 or later. Tested on macOS 15, 26 and 27. The same download wor
 
 ## Update
 
-Wardflare looks for a new version once a day and shows it in the menu. It doesn't replace itself. Your settings and history are kept.
+Wardflare looks for a new version once a day and shows it in the menu. Your settings and history are kept.
 
 **Downloaded from GitHub**
 
-1. Quit Wardflare with the power button in its menu.
-2. [Download the latest version](https://github.com/0ld3r/Wardflare/releases/latest) and drag it to Applications.
-3. Choose **Replace** and open the app again.
+Click the new version in the menu. Wardflare shows what has changed, and installs it if you agree. Version 1.1.0 and older can't do this: quit the app, [download the latest version](https://github.com/0ld3r/Wardflare/releases/latest) and drag it to Applications.
 
 **Installed with Homebrew**
 
@@ -73,6 +71,7 @@ To remove your settings and history too, choose **Go → Go to Folder** in Finde
 ~/Library/Application Support/Wardflare
 ~/Library/Caches/io.github.0ld3r.Wardflare
 ~/Library/HTTPStorages/io.github.0ld3r.Wardflare
+~/Library/Preferences/io.github.0ld3r.Wardflare.plist
 ```
 
 **Installed with Homebrew**
@@ -147,7 +146,7 @@ Removing a startup item doesn't uninstall the app that created it, and the app m
 
 ## Privacy
 
-Everything it records stays in `~/Library/Application Support/Wardflare`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off. *Report a bug* in Settings opens a form in your browser with your app and macOS versions filled in. Nothing is sent until you submit it.
+Everything it records stays in `~/Library/Application Support/Wardflare`. There are no accounts, analytics or crash reports. Once a day the app asks GitHub for the list of versions, and you can turn that off. It downloads a new version from GitHub when you choose to install it. There are no other network requests. *Report a bug* in Settings opens a form in your browser with your app and macOS versions filled in. Nothing is sent until you submit it.
 
 ## Build from source
 
@@ -178,4 +177,4 @@ Wardflare is free, with every feature included. If it is useful to you, you can 
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). Updates are installed by [Sparkle](https://sparkle-project.org), which has the MIT license.

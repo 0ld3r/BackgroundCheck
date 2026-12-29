@@ -8,6 +8,8 @@
 # Before the first release, save the notary credentials in the keychain:
 #   xcrun notarytool store-credentials wardflare --apple-id <Apple ID> --team-id <team>
 # It asks for an app-specific password from account.apple.com.
+# Create the key that signs updates, too. It goes to the keychain and the public half to SUPublicEDKey in Info.plist:
+#   .build/artifacts/sparkle/Sparkle/bin/generate_keys --account 0ld3r
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,6 +31,11 @@ if [ -z "$DRY_RUN" ]; then
   [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
   ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || fail "v$VERSION is already tagged, raise the version in Info.plist"
   [ -n "$(notes)" ] || fail "CHANGELOG.md has no section for $VERSION"
+  /usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' Resources/Info.plist >/dev/null 2>&1 || fail "Info.plist has no SUPublicEDKey, so nobody could install updates"
+  # Installed copies compare this number, not the version people see.
+  LAST=$(git describe --tags --abbrev=0 --match 'v*')
+  build_number() { plutil -extract CFBundleVersion raw -; }
+  [ "$(build_number < Resources/Info.plist)" -gt "$(git show "$LAST:Resources/Info.plist" | build_number)" ] || fail "raise CFBundleVersion, $LAST has the same or a higher one"
   # Changes are tested on Intel only. The run started by hand covers Apple silicon and every macOS version.
   [ -n "$(gh run list --workflow test.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" --status success --json databaseId --jq '.[].databaseId')" ] \
     || fail "test this commit on Apple silicon first: gh workflow run test.yml"
@@ -81,6 +88,18 @@ if [ -z "$DRY_RUN" ]; then
   spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 fi
 
+if [ -z "$DRY_RUN" ]; then
+  # The list of versions that installed copies read. It is signed for the final disk image, so this comes last.
+  mkdir dist/update
+  cp "$DMG" dist/update/
+  cp dist/notes.md "dist/update/$(basename "$DMG" .dmg).md"
+  .build/artifacts/sparkle/Sparkle/bin/generate_appcast --account 0ld3r --embed-release-notes --maximum-deltas 0 \
+    --download-url-prefix "https://github.com/0ld3r/Wardflare/releases/download/v$VERSION/" dist/update
+  grep -c 'sparkle:edSignature=' dist/update/appcast.xml >/dev/null || fail "the update is not signed"
+  mv dist/update/appcast.xml dist/
+  rm -r dist/update
+fi
+
 SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
 echo "$SHA  $(basename "$DMG")" > "$DMG.sha256"
 echo
@@ -102,6 +121,6 @@ cat <<NEXT
 
 To publish:
   git tag v$VERSION && git push origin v$VERSION
-  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "Wardflare $VERSION" --notes-file dist/notes.md
+  gh release create v$VERSION "$DMG" "$DMG.sha256" dist/appcast.xml --title "Wardflare $VERSION" --notes-file dist/notes.md
   git -C "$TAP" commit -am "wardflare $VERSION" && git -C "$TAP" push
 NEXT

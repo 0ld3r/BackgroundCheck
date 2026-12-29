@@ -43,7 +43,7 @@ Commit messages are one line that says what the commit does ("Keep hidden folder
 
 - a helper that runs as root, or anything that handles passwords
 - analytics, accounts or a new network request
-- package dependencies
+- package dependencies. Sparkle is the one exception, because installing updates safely is hard to get right.
 - blocking or judging software. The app shows what changed, and you decide.
 
 ## Translating

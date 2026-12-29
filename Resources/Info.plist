@@ -12,6 +12,11 @@
 	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleLocalizations</key><array><string>en</string><string>fi</string></array>
+	<key>SUFeedURL</key><string>https://github.com/0ld3r/Wardflare/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key><string>ZNdGVtFEnBXw6KXqri5uDMzOtYzEbd5Gqsw87ranUTw=</string>
+	<key>SUEnableAutomaticChecks</key><false/>
+	<key>SUAllowsAutomaticUpdates</key><false/>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
