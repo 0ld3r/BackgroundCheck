@@ -165,6 +165,7 @@ enum CommandLineMode {
         view
             .background(Color(nsColor: .windowBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 14))
+            .compositingGroup()
             .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
             .padding(36)
             .background(LinearGradient(colors: [Color(red: 0.90, green: 0.93, blue: 0.97), Color(red: 0.84, green: 0.89, blue: 0.94)],

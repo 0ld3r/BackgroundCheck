@@ -39,7 +39,7 @@
 "Notifications" = "Ilmoitukset";
 "Notify about changes" = "Ilmoita muutoksista";
 "Notify about this item" = "Ilmoita tästä kohteesta";
-"Open BackgroundCheck" = "Avaa BackgroundCheck";
+"Open" = "Avaa";
 "Open at login" = "Avaa kirjautuessa";
 "Play a sound" = "Toista ääni";
 "Quit BackgroundCheck" = "Lopeta BackgroundCheck";

@@ -78,7 +78,7 @@ struct PopoverView: View {
                     .buttonStyle(.plain).font(.callout).foregroundStyle(Color.accentColor)
             }
             HStack(spacing: 8) {
-                Button(L("Open BackgroundCheck")) { openWindow(.startup) }.buttonStyle(PillButtonStyle(prominent: true))
+                Button(L("Open")) { openWindow(.startup) }.buttonStyle(PillButtonStyle(prominent: true))
                 Button(model.checking ? L("Checking…") : L("Check now")) { model.check() }
                     .buttonStyle(PillButtonStyle()).disabled(model.checking)
                 Spacer()
