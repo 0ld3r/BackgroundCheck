@@ -3,7 +3,10 @@ name: Test
 on:
   push:
     branches: [main]
+    # Text and pictures don't change the app.
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
