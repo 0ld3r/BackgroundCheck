@@ -36,11 +36,11 @@ body:
       placeholder: "26.7"
     validations:
       required: true
-  - type: dropdown
+  - type: input
     id: mac
     attributes:
       label: Mac
-      options: [Apple silicon, Intel]
+      placeholder: Apple silicon or Intel
     validations:
       required: true
   - type: textarea

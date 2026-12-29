@@ -15,7 +15,7 @@ final class BugReportTests: XCTestCase {
         let form = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../.github/ISSUE_TEMPLATE/bug.yml")
         let text = try String(contentsOf: form, encoding: .utf8)
-        for field in fields.dropFirst() { XCTAssertTrue(text.contains("id: \(field.name)\n"), field.name) }
-        XCTAssertTrue(text.contains(try XCTUnwrap(fields.last?.value)))
+        // GitHub fills in text fields from the address but leaves a drop-down menu empty.
+        for field in fields.dropFirst() { XCTAssertTrue(text.contains("- type: input\n    id: \(field.name)\n"), field.name) }
     }
 }
