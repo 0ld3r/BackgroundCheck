@@ -303,10 +303,13 @@ enum Collectors {
                     var isDirectory: ObjCBool = false
                     guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
                           isDirectory.boolValue else { continue }
-                    items.append(Item(category: .browserExtension, key: "\(browser.name)/\(profile)/\(id)",
-                                      name: chromiumExtensionName(directory) ?? id, detail: id,
-                                      section: "\(browser.name) · \(names[profile] ?? profile)",
-                                      path: directory.path, browser: browser.name, profile: profile))
+                    let newest = newestVersion(in: directory)
+                    var item = Item(category: .browserExtension, key: "\(browser.name)/\(profile)/\(id)",
+                                    name: newest.flatMap(extensionName) ?? id, detail: id,
+                                    section: "\(browser.name) · \(names[profile] ?? profile)",
+                                    path: directory.path, browser: browser.name, profile: profile)
+                    item.access = newest.map { Access(manifest: $0.manifest) }
+                    items.append(item)
                 }
             }
         }
@@ -320,16 +323,20 @@ enum Collectors {
         return cache.compactMapValues { ($0 as? [String: Any])?["name"] as? String }
     }
 
-    /// Name from the newest version's manifest. `__MSG_key__` is looked up in the default locale.
-    static func chromiumExtensionName(_ directory: URL) -> String? {
-        guard let version = (try? visibleNames(in: directory))?.max(by: isOlderVersion) else { return nil }
-        let base = directory.appendingPathComponent(version)
-        guard let manifest = json(base.appendingPathComponent("manifest.json")),
-              var name = manifest["name"] as? String else { return nil }
+    /// The newest version that has a manifest. A browser can leave an empty folder behind.
+    static func newestVersion(in directory: URL) -> (folder: URL, manifest: [String: Any])? {
+        let versions = ((try? visibleNames(in: directory)) ?? []).sorted { isOlderVersion($1, $0) }
+        return versions.lazy.map(directory.appendingPathComponent)
+            .compactMap { folder in json(folder.appendingPathComponent("manifest.json")).map { (folder, $0) } }.first
+    }
+
+    /// `__MSG_key__` is looked up in the default locale.
+    static func extensionName(_ folder: URL, _ manifest: [String: Any]) -> String? {
+        guard var name = manifest["name"] as? String else { return nil }
         if name.hasPrefix("__MSG_"), name.hasSuffix("__") {
             let key = String(name.dropFirst(6).dropLast(2)).lowercased()
             let locale = manifest["default_locale"] as? String ?? "en"
-            let messages = json(base.appendingPathComponent("_locales/\(locale)/messages.json")) ?? [:]
+            let messages = json(folder.appendingPathComponent("_locales/\(locale)/messages.json")) ?? [:]
             let match = messages.first { $0.key.lowercased() == key }?.value as? [String: Any]
             name = match?["message"] as? String ?? ""
         }
@@ -364,8 +371,12 @@ enum Collectors {
             for addon in addons where addon["type"] as? String == "extension" && addon["location"] as? String == "app-profile" {
                 guard let id = addon["id"] as? String else { continue }
                 let name = (addon["defaultLocale"] as? [String: Any])?["name"] as? String ?? id
-                items.append(Item(category: .browserExtension, key: "Firefox/\(profile)/\(id)", name: name, detail: id,
-                                  section: "Firefox · \(shown.isEmpty ? profile : shown)", browser: "Firefox", profile: profile))
+                var item = Item(category: .browserExtension, key: "Firefox/\(profile)/\(id)", name: name, detail: id,
+                                section: "Firefox · \(shown.isEmpty ? profile : shown)", browser: "Firefox", profile: profile)
+                if let granted = addon["userPermissions"] as? [String: Any] {
+                    item.access = Access(entries: (granted["permissions"] as? [Any] ?? []) + (granted["origins"] as? [Any] ?? []))
+                }
+                items.append(item)
             }
         }
         return items
@@ -386,7 +397,10 @@ enum Collectors {
     static func safariExtension(_ id: String, path: String?) -> Item {
         let info = path.flatMap { NSDictionary(contentsOfFile: $0 + "/Contents/Info.plist") }
         let name = ["CFBundleDisplayName", "CFBundleName"].lazy.compactMap { info?[$0] as? String }.first { !$0.isEmpty }
-        return Item(category: .browserExtension, key: "Safari/\(id)", name: name ?? id, detail: id, section: "Safari", browser: "Safari")
+        var item = Item(category: .browserExtension, key: "Safari/\(id)", name: name ?? id, detail: id, section: "Safari", browser: "Safari")
+        // Only extensions built like those of other browsers have a manifest.
+        item.access = path.flatMap { json(URL(fileURLWithPath: $0 + "/Contents/Resources/manifest.json")) }.map(Access.init(manifest:))
+        return item
     }
 
     /// Lines look like `+    com.example.extension(1.2)`, then the UUID, the date and the path after tabs.

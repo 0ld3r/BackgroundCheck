@@ -6,6 +6,7 @@
 "15 min" = "15 min";
 "6 hours" = "6 tuntia";
 "Added" = "Lisätty";
+"All websites" = "Kaikki sivustot";
 "All clear" = "Kunnossa";
 "Cancel" = "Kumoa";
 "Changed" = "Muuttunut";
@@ -33,7 +34,9 @@
 "Mark as reviewed" = "Merkitse tarkistetuksi";
 "Move to Trash" = "Siirrä roskakoriin";
 "Move to Trash?" = "Siirretäänkö roskakoriin?";
+"More access" = "Lisää oikeuksia";
 "New" = "Uusi";
+"New access" = "Uudet oikeudet";
 "No browser extensions found" = "Selainlaajennuksia ei löytynyt";
 "No changes yet" = "Ei muutoksia";
 "No startup items found" = "Käynnistyskohteita ei löytynyt";

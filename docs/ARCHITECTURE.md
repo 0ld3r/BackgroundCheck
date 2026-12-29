@@ -9,6 +9,7 @@ Wardflare compares what is on the Mac now with what was there at the last check,
 | File | What it does |
 |---|---|
 | `Collectors.swift` | One collector per source: launch items, helpers, shell files, cron, profiles, browsers, security settings |
+| `Access.swift` | What a browser extension may use, and what an update adds to it |
 | `Signature.swift` | Reads who signed a program and whether the signature is intact |
 | `Engine.swift` | Runs the collectors, compares the result with the last one, and decides what needs attention |
 | `Severity.swift` | Rates a change high, medium or low |
@@ -39,7 +40,9 @@ flowchart LR
 
 Each item has a fingerprint. For launch items and shell files it is a hash of the file, for a setting it is the value. A launch item also counts as changed when the program behind it gets a different signer.
 
-A new version of a browser extension, or of a program from the same developer, is not a change. Reporting those would mean a notification for every update.
+A browser extension also counts as changed when it can use something it couldn't before: a named permission, or a site that the old ones don't cover. Sites are compared by host, and an extension that could only read http pages gains access when it can read https. The newest version on disk counts, even if the browser is still waiting for you to accept it.
+
+Any other new version of an extension, or of a program from the same developer, is not a change. Reporting those would mean a notification for every update.
 
 The signers a rating trusts come from the previous snapshot, not from the files as they are now. A program that has been replaced can't vouch for itself.
 

@@ -74,6 +74,8 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     public var label: String?
     public var browser: String?
     public var profile: String?
+    /// What a browser extension may use. Nil when it can't be read.
+    public var access: Access?
 
     /// Path of the program exactly as written, for checks. `detail` is the cleaned text for display.
     public var program: String?
@@ -127,14 +129,17 @@ public struct Change: Codable, Identifiable, Hashable, Sendable {
     public var kind: Kind
     public var item: Item
     public var previous: String?
+    /// What a browser extension may use now and could not before.
+    public var gained: Access?
     public var severity: Severity
 
-    public init(date: Date, kind: Kind, item: Item, previous: String? = nil, severity: Severity = .medium) {
+    public init(date: Date, kind: Kind, item: Item, previous: String? = nil, gained: Access? = nil, severity: Severity = .medium) {
         self.id = UUID().uuidString
         self.date = date
         self.kind = kind
         self.item = item
         self.previous = previous
+        self.gained = gained
         self.severity = severity
     }
 
@@ -146,6 +151,7 @@ public struct Change: Codable, Identifiable, Hashable, Sendable {
         kind = try values.decode(Kind.self, forKey: .kind)
         item = try values.decode(Item.self, forKey: .item)
         previous = try values.decodeIfPresent(String.self, forKey: .previous)
+        gained = try values.decodeIfPresent(Access.self, forKey: .gained)
         severity = try values.decodeIfPresent(Severity.self, forKey: .severity) ?? .medium
     }
 }

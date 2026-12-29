@@ -65,3 +65,34 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(model.notes.isEmpty)
     }
 }
+
+@MainActor
+final class LongAccessTests: XCTestCase {
+    /// The window can't grow with the list, and text cut in the middle would hide names.
+    func testALongListOfPermissionsScrollsAndLeavesRoomForTheButtons() {
+        func height(_ count: Int) -> CGFloat {
+            let model = AppModel(demo: true)
+            model.snapshot = Snapshot()
+            let item = Item(category: .browserExtension, key: "Chrome/Default/abc", name: "Tidy", detail: "abc")
+            let gained = Access(permissions: (0..<count).map { "permission.number.\($0)" }, sites: [])
+            model.changes = [Change(date: Date(), kind: .changed, item: item, gained: gained)]
+            return NSHostingController(rootView: MainView(model: model, reviewing: true)).sizeThatFits(in: NSSize(width: 540, height: 720)).height
+        }
+        XCTAssertLessThanOrEqual(height(1), 720)
+        XCTAssertLessThanOrEqual(height(300), 720)
+    }
+}
+
+final class AccessTextTests: XCTestCase {
+    func testAFloodOfSitesOrPermissionsHidesNothingThatMatters() {
+        let names = (1...40).map { "a\($0)" }
+        let text = accessText(Access(permissions: names + ["nativeMessaging"], sites: names.map { $0 + ".example" } + ["*"]))
+        XCTAssertTrue(text.hasPrefix("All websites, "))
+        XCTAssertTrue(text.contains("nativeMessaging"))
+        XCTAssertFalse(text.contains("*"))
+        XCTAssertTrue(text.hasSuffix("and 32 more"))
+
+        let broad = accessText(Access(permissions: [], sites: names.map { $0 + ".example" } + ["http://*", "file://", "*.zone", "*.co.uk", "http://*.com"]))
+        for site in ["http://*", "file://", "*.zone", "*.co.uk", "http://*.com"] { XCTAssertTrue(broad.contains(site), site) }
+    }
+}

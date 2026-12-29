@@ -39,7 +39,7 @@ enum Demo {
         _ = ext("Chrome", "Personal", "Tab Tidy", "bcdefghijklmnopabcdefghijklmnopa")
         let coupon = ext("Chrome", "Personal", "Coupon Finder Plus", "cdefghijklmnopabcdefghijklmnopab")
         _ = ext("Chrome", "Work", "Password Vault", "abcdefghijklmnopabcdefghijklmnop")
-        _ = ext("Chrome", "Work", "Meeting Notes", "defghijklmnopabcdefghijklmnopabc")
+        let meeting = ext("Chrome", "Work", "Meeting Notes", "defghijklmnopabcdefghijklmnopabc")
         _ = ext("Brave", "Personal", "Password Vault", "abcdefghijklmnopabcdefghijklmnop")
         _ = ext("Firefox", "default-release", "Reader Colors", "reader@example.org")
 
@@ -63,6 +63,8 @@ enum Demo {
         model.changes = [
             Change(date: now.addingTimeInterval(-1_500), kind: .added, item: odd, severity: .high),
             Change(date: now.addingTimeInterval(-9_000), kind: .added, item: coupon),
+            Change(date: now.addingTimeInterval(-9_020), kind: .changed, item: meeting,
+                   gained: Access(permissions: ["history", "tabs"], sites: ["*"])),
             Change(date: now.addingTimeInterval(-9_050), kind: .changed, item: menu, previous: "b", severity: .low),
             Change(date: now.addingTimeInterval(-9_100), kind: .changed, item: screen, previous: "closed"),
             Change(date: now.addingTimeInterval(-100_000), kind: .removed, item: old),

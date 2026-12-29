@@ -180,7 +180,7 @@ final class AppModel: ObservableObject {
         switch change.kind {
         case .added: verb = L("Added")
         case .removed: verb = L("Removed")
-        case .changed: verb = L("Changed")
+        case .changed: verb = change.gained != nil ? L("More access") : L("Changed")
         }
         return "\(verb): \(L(change.item.name)) (\(change.item.section.isEmpty ? L(change.item.category.title) : change.item.section))"
     }

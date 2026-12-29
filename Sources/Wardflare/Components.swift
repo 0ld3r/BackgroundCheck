@@ -133,6 +133,23 @@ enum Format {
 func displayName(_ item: Item) -> String { item.category == .setting ? L(item.name) : item.name }
 func displaySection(_ item: Item) -> String { item.section.isEmpty ? L(item.category.title) : item.section }
 
+/// Every permission is written out and so is every site that covers more than one domain. Only ordinary sites are
+/// cut short: an extension can list hundreds of them, and a long list must not hide what matters.
+func accessText(_ access: Access) -> String {
+    func isBroad(_ site: String) -> Bool {
+        let host = site.hasPrefix("http://") ? site.dropFirst(7) : site[...]
+        let domain = host.dropFirst(2).split(separator: ".")
+        // `*.com`, and `*.co.uk` with a short name under a country.
+        let wholeTopDomain = host.hasPrefix("*.") && (domain.count < 2 || domain.count == 2 && domain[0].count <= 3)
+        return host == "*" || wholeTopDomain || host.contains("://")
+    }
+    let all = access.sites.contains("*") ? [L("All websites")] : []
+    let broad = access.sites.filter { $0 != "*" && isBroad($0) }
+    let ordinary = access.sites.filter { $0 != "*" && !isBroad($0) }
+    return (all + broad + access.permissions + ordinary.prefix(8)).joined(separator: ", ")
+        + (ordinary.count > 8 ? " " + L("and %d more", ordinary.count - 8) : "")
+}
+
 func signerText(_ signer: Signer?) -> (text: String, warning: Bool)? {
     switch signer {
     case .apple: return ("Apple", false)

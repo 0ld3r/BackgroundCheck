@@ -35,7 +35,7 @@ struct ReviewList: View {
         switch note {
         case .setting(let item): return "\(L(item.name)): \(L(item.detail))"
         case .change(let change):
-            return (change.kind == .added ? L("New") : L("Changed")) + ": " + displayName(change.item)
+            return (change.kind == .added ? L("New") : change.gained != nil ? L("More access") : L("Changed")) + ": " + displayName(change.item)
         case .incomplete(let groups):
             return L("Could not check: %@", groups.map { L($0.title) }.joined(separator: ", "))
         case .stale(let date):
@@ -114,13 +114,24 @@ struct ReviewView: View {
         }
     }
 
-    private struct Fact { var title, value: String; var warning = false }
+    private struct Fact { var title, value: String; var warning = false; var shownWhole = false }
 
     private func fact(_ fact: Fact) -> some View {
         Card {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(fact.title).font(.callout).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                Text(fact.value).font(.callout).foregroundStyle(fact.warning ? Color.orange : Color.primary).lineLimit(4).truncationMode(.middle).textSelection(.enabled)
+                let value = Text(fact.value).font(.callout).foregroundStyle(fact.warning ? Color.orange : Color.primary).textSelection(.enabled)
+                if fact.shownWhole {
+                    // Text cut in the middle could hide the one name that matters, so a long list scrolls.
+                    ViewThatFits(in: .vertical) {
+                        value.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { value.frame(maxWidth: .infinity, alignment: .leading) }
+                    }
+                    .frame(maxHeight: 160)
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    value.lineLimit(4).truncationMode(.middle)
+                }
             }
         }
     }
@@ -135,6 +146,7 @@ struct ReviewView: View {
         if let signer = signerText(item.signer) { facts.append(Fact(title: L("Signed by"), value: signer.text, warning: signer.warning)) }
         if let path = item.path { facts.append(Fact(title: L("File"), value: clean(path))) }
         if case .change(let change) = note {
+            if let gained = change.gained { facts.insert(Fact(title: L("New access"), value: accessText(gained), warning: true, shownWhole: true), at: 1) }
             facts.append(Fact(title: change.kind == .added ? L("Added") : L("Changed"), value: Format.full(change.date)))
         }
         return facts

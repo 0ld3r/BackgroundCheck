@@ -528,7 +528,7 @@ final class CoreTests: XCTestCase {
         try FileManager.default.createDirectory(at: base.appendingPathComponent("_locales/en"), withIntermediateDirectories: true)
         try Data(#"{"name":"__MSG_appName__","default_locale":"en"}"#.utf8).write(to: base.appendingPathComponent("manifest.json"))
         try Data(#"{"appname":{"message":"Tidy Tabs"}}"#.utf8).write(to: base.appendingPathComponent("_locales/en/messages.json"))
-        XCTAssertEqual(Collectors.chromiumExtensionName(temp.appendingPathComponent("ext")), "Tidy Tabs")
+        XCTAssertEqual(Collectors.newestVersion(in: temp.appendingPathComponent("ext")).flatMap(Collectors.extensionName), "Tidy Tabs")
     }
 
     func testTheTimeLimitHoldsWhenAChildKeepsTheOutputOpen() {
@@ -555,7 +555,9 @@ final class CoreTests: XCTestCase {
                 try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
                 try JSONSerialization.data(withJSONObject: ["name": version]).write(to: base.appendingPathComponent("manifest.json"))
             }
-            XCTAssertEqual(Collectors.chromiumExtensionName(folder), versions[1])
+            // A folder without a manifest is a leftover, not a version.
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("99.0_0"), withIntermediateDirectories: true)
+            XCTAssertEqual(Collectors.newestVersion(in: folder).flatMap(Collectors.extensionName), versions[1])
         }
     }
 
@@ -583,5 +585,137 @@ final class CoreTests: XCTestCase {
             return snapshot
         }
         XCTAssertTrue(Engine.diff(old: snapshot(before), new: snapshot(named), now: Date()).isEmpty)
+    }
+
+    // MARK: Extension access
+
+    /// Installs a version of an extension next to the ones that are there already.
+    private func install(_ version: String, _ manifest: [String: Any]) throws {
+        let folder = env.home.appendingPathComponent("Library/Application Support/Google/Chrome/Default/Extensions/abc/\(version)_0")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: manifest.merging(["name": "Tidy"]) { a, _ in a })
+            .write(to: folder.appendingPathComponent("manifest.json"))
+    }
+
+    func testAnUpdateThatAsksForMoreIsReportedOnceWithWhatIsNew() throws {
+        let engine = engine()
+        try install("9.0", ["permissions": ["storage"], "content_scripts": [["matches": ["https://mail.example.com/*"]]]])
+        _ = engine.check()
+        try install("10.0", ["permissions": ["tabs", "storage"], "host_permissions": ["https://*.example.com/*"]])
+        let changes = engine.check().changes
+        XCTAssertEqual(changes.map(\.kind), [.changed])
+        XCTAssertEqual(changes.first?.gained, Access(permissions: ["tabs"], sites: ["*.example.com"]))
+        XCTAssertEqual(changes.first?.severity, .medium)
+        XCTAssertEqual(engine.store.loadChanges().first?.gained, changes.first?.gained)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+    }
+
+    func testAnUpdateThatAsksForNothingNewIsQuiet() throws {
+        let engine = engine()
+        try install("1", ["permissions": ["tabs", "storage", "*://*.example.com/*"], "host_permissions": ["https://other.test/a/*"]])
+        _ = engine.check()
+        // Another order, one permission less, sites the old ones cover, another path and a stricter scheme.
+        try install("2", ["permissions": ["storage"], "host_permissions": ["https://other.test/b/*", "https://example.com/*"],
+                          "content_scripts": [["matches": ["https://a.b.example.com/x"]]], "optional_permissions": ["history"]])
+        XCTAssertTrue(engine.check().changes.isEmpty)
+        // What was given up and comes back is news.
+        try install("3", ["permissions": ["storage", "tabs"]])
+        XCTAssertEqual(engine.check().changes.first?.gained, Access(permissions: ["tabs"], sites: []))
+    }
+
+    func testAccessIsLearnedQuietlyAndNotForgotten() throws {
+        let engine = engine()
+        try install("1", ["permissions": ["storage"]])
+        _ = engine.check()
+        // Saved by a version that did not record access.
+        var saved = try XCTUnwrap(engine.store.loadSnapshot())
+        for id in saved.items.keys { saved.items[id]?.access = nil }
+        engine.store.save(saved)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+
+        // A manifest caught half written must not wipe what is known.
+        try install("2", [:])
+        let half = env.home.appendingPathComponent("Library/Application Support/Google/Chrome/Default/Extensions/abc/2_0/manifest.json")
+        try Data("{".utf8).write(to: half)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+        try install("2", ["permissions": ["storage", "nativeMessaging"]])
+        XCTAssertEqual(engine.check().changes.first?.gained?.permissions, ["nativeMessaging"])
+    }
+
+    func testAccessInAManifest() {
+        func access(_ manifest: [String: Any]) -> Access { Access(manifest: manifest) }
+        XCTAssertEqual(access(["permissions": ["tabs", "http://*/*", "file:///*", ["usbDevices": []]]]),
+                       Access(permissions: ["tabs", "usbDevices"], sites: ["file://", "http://*"]))
+        XCTAssertEqual(access(["permissions": ["http://*/*", "https://*/*"]]).sites, ["*"])
+        XCTAssertEqual(access(["host_permissions": ["<all_urls>", "*://localhost:8080/*", "https://A.example/*"]]).sites, ["*", "a.example", "localhost"])
+        XCTAssertEqual(access([:]), Access(permissions: [], sites: []))
+        XCTAssertEqual(access(["chrome_settings_overrides": ["homepage": "x"], "chrome_url_overrides": ["newtab": "x"], "devtools_page": "x"]).permissions,
+                       ["chrome_settings_overrides", "chrome_url_overrides", "devtools_page"])
+        func gained(_ old: String, _ new: String) -> [String]? { access(["permissions": [new]]).beyond(access(["permissions": [old]]))?.sites }
+        XCTAssertNil(gained("<all_urls>", "https://a.example/*"))
+        XCTAssertNil(gained("*://*/*", "http://a.example/*"))
+        XCTAssertNil(gained("http://*/*", "http://a.example/*"))
+        XCTAssertNil(gained("http://*.a.example/*", "http://b.a.example/*"))
+        XCTAssertEqual(gained("http://*/*", "https://*/*"), ["*"])
+        XCTAssertEqual(gained("http://a.example/*", "https://a.example/*"), ["a.example"])
+        XCTAssertEqual(gained("*://*/*", "file:///*"), ["file://"])
+        // A name that only ends the same is another site.
+        XCTAssertEqual(access(["permissions": ["https://notexample.com/*"]]).beyond(access(["permissions": ["*://*.example.com/*"]]))?.sites, ["notexample.com"])
+        XCTAssertEqual(access(["permissions": ["*://*.example.com/*"]]).beyond(access(["permissions": ["*://example.com/*"]]))?.sites, ["*.example.com"])
+    }
+
+    func testFirefoxAccess() throws {
+        let profile = env.home.appendingPathComponent("Library/Application Support/Firefox/Profiles/x.default")
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        func write(_ permissions: String, _ origins: String) throws {
+            try Data(#"{"addons":[{"id":"a","type":"extension","location":"app-profile","userPermissions":{"permissions":[\#(permissions)],"origins":[\#(origins)]}}]}"#.utf8)
+                .write(to: profile.appendingPathComponent("extensions.json"))
+        }
+        let engine = engine()
+        try write(#""tabs""#, "")
+        _ = engine.check()
+        try write(#""tabs","history""#, #""https://*/*""#)
+        XCTAssertEqual(engine.check().changes.first?.gained, Access(permissions: ["history"], sites: ["*"]))
+    }
+
+    func testTheReviewShowsEverythingGainedSinceTheLastDecision() {
+        let item = Item(category: .browserExtension, key: "Chrome/Default/abc", name: "Tidy")
+        func gain(_ permission: String, minutesAgo: Double) -> Change {
+            Change(date: Date().addingTimeInterval(-60 * minutesAgo), kind: .changed, item: item, gained: Access(permissions: [permission], sites: []))
+        }
+        let changes = [gain("alarms", minutesAgo: 1), gain("nativeMessaging", minutesAgo: 2), gain("tabs", minutesAgo: 3)]
+        var preferences = Preferences()
+        preferences.kept = [Note.change(changes[2]).id]
+        let notes = Attention.notes(snapshot: nil, changes: changes, preferences: preferences, lastCheck: Date())
+        guard case .change(let shown)? = notes.first, notes.count == 1 else { return XCTFail("\(notes)") }
+        XCTAssertEqual(shown.id, changes[0].id)
+        XCTAssertEqual(shown.gained?.permissions, ["alarms", "nativeMessaging"])
+    }
+
+    func testAccessThatWasGivenUpAgainIsNotShownAsNew() {
+        var item = Item(category: .browserExtension, key: "Chrome/Default/abc", name: "Tidy")
+        item.access = Access(permissions: ["cookies"], sites: ["a.example"])
+        let changes = [Change(date: Date(), kind: .changed, item: item, gained: Access(permissions: ["cookies"], sites: [])),
+                       Change(date: Date().addingTimeInterval(-60), kind: .changed, item: item, gained: Access(permissions: ["tabs"], sites: ["*", "a.example"]))]
+        guard case .change(let shown)? = Attention.notes(snapshot: nil, changes: changes, preferences: Preferences(), lastCheck: Date()).first else { return XCTFail() }
+        XCTAssertEqual(shown.gained, Access(permissions: ["cookies"], sites: ["a.example"]))
+    }
+
+    func testAnExtensionNobodyHasReviewedStaysNewWhenItGainsAccess() {
+        var item = Item(category: .browserExtension, key: "Chrome/Default/abc", name: "Tidy")
+        item.access = Access(permissions: ["alarms", "nativeMessaging"], sites: ["*"])
+        let added = Change(date: Date().addingTimeInterval(-120), kind: .added, item: item)
+        let update = Change(date: Date(), kind: .changed, item: item, gained: Access(permissions: ["alarms"], sites: []))
+        func shown(_ preferences: Preferences) -> Change? {
+            guard case .change(let change)? = Attention.notes(snapshot: nil, changes: [update, added], preferences: preferences, lastCheck: Date()).first else { return nil }
+            return change
+        }
+        XCTAssertEqual(shown(Preferences())?.kind, .added)
+        XCTAssertEqual(shown(Preferences())?.gained, item.access)
+        XCTAssertEqual(shown(Preferences())?.id, update.id)
+        var preferences = Preferences()
+        preferences.kept = [Note.change(added).id]
+        XCTAssertEqual(shown(preferences)?.kind, .changed)
+        XCTAssertEqual(shown(preferences)?.gained, update.gained)
     }
 }

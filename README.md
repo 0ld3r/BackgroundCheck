@@ -108,7 +108,8 @@ The first check records what is already on your Mac without raising alerts. Afte
 
 - Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
 - Browser extensions loaded unpacked in developer mode, and the parts Chrome and Edge install for themselves and hide from their own extension list.
-- New versions of an extension, or of a program from the same developer.
+- New versions of an extension that ask for nothing more, or of a program from the same developer.
+- Permissions a browser extension asks for while it is running, and those of older Safari app extensions and content blockers.
 - Anything that doesn't try to stay on your Mac, such as a program you run once.
 - Changes made and undone between two checks.
 
@@ -120,7 +121,7 @@ It runs with your own user rights. Malware running as the same user could quit i
 
 <table>
 <tr><td>🔴 <b>High</b></td><td>A new startup item that is unsigned, tampered with, a script or system command, or can't be checked. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off.</td></tr>
-<tr><td>🟠 <b>Medium</b></td><td>A startup item from a developer who is new on this Mac, or one started with its own arguments. A new browser extension. Firewall off, or remote access opened.</td></tr>
+<tr><td>🟠 <b>Medium</b></td><td>A startup item from a developer who is new on this Mac, or one started with its own arguments. A new browser extension, or one whose update asks for more. Firewall off, or remote access opened.</td></tr>
 <tr><td>⚪️ <b>Low</b></td><td>An update from a developer you already have. Something removed.</td></tr>
 </table>
 

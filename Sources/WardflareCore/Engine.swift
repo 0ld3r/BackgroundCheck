@@ -70,6 +70,9 @@ public final class Engine: @unchecked Sendable {
             next.items[id]?.lastSigner = before?.signer == .unknown ? before?.lastSigner : before?.signer
         }
 
+        // Access that can't be read right now is not access given up.
+        for (id, item) in next.items where item.access == nil { next.items[id]?.access = old?.items[id]?.access }
+
         guard var old else {
             store.save(next)
             return CheckResult(baselineCreated: true, changes: [], snapshot: next, failures: failures)
@@ -108,8 +111,9 @@ public final class Engine: @unchecked Sendable {
         var changes: [Change] = []
         for (id, item) in new.items where old.categories.contains(item.category) {
             if let before = old.items[id] {
-                if before.fingerprint != item.fingerprint || runsSomethingElse(before, item) {
-                    changes.append(Change(date: now, kind: .changed, item: item, previous: before.fingerprint))
+                let gained = before.access.flatMap { item.access?.beyond($0) }
+                if before.fingerprint != item.fingerprint || gained != nil || runsSomethingElse(before, item) {
+                    changes.append(Change(date: now, kind: .changed, item: item, previous: before.fingerprint, gained: gained))
                 }
             } else {
                 changes.append(Change(date: now, kind: .added, item: item))
@@ -151,6 +155,26 @@ public enum Note: Identifiable, Hashable, Sendable {
 public enum Attention {
     public static let window: TimeInterval = 7 * 86_400
 
+    /// Only the latest change of an item is shown, so it also tells what happened before it that nobody has seen:
+    /// what earlier updates gained, or that the whole extension is new.
+    private static func withEarlierGains(_ change: Change, _ older: ArraySlice<Change>, _ preferences: Preferences) -> Change {
+        guard var gained = change.gained else { return change }
+        var change = change
+        for earlier in older where earlier.item.id == change.item.id {
+            guard earlier.kind != .removed, earlier.date > preferences.reviewedAt,
+                  !preferences.kept.contains(Note.change(earlier).id) else { break }
+            if earlier.kind == .added {
+                change.kind = .added
+                change.date = earlier.date
+                gained = change.item.access ?? gained
+                break
+            }
+            if let more = earlier.gained { gained = gained.adding(more) }
+        }
+        change.gained = change.item.access.map(gained.stillIn) ?? gained
+        return change
+    }
+
     /// A setting in the wrong state, a watcher that has stopped, and anything added or changed in
     /// the last week that is still there and that the user has neither reviewed nor muted. What rates
     /// high waits until it is reviewed, however long that takes.
@@ -169,11 +193,11 @@ public enum Attention {
 
         var seen = Set<String>()
         let recent = now.addingTimeInterval(-window)
-        for change in changes where seen.insert(change.item.id).inserted {
+        for (index, change) in changes.enumerated() where seen.insert(change.item.id).inserted {
             guard change.kind != .removed, change.item.category != .setting, change.date > preferences.reviewedAt,
                   change.date > recent || change.severity == .high,
                   !preferences.muted.contains(change.item.id) else { continue }
-            notes.append(.change(change))
+            notes.append(.change(withEarlierGains(change, changes[(index + 1)...], preferences)))
         }
         return Severity.allCases.reversed().flatMap { level in notes.filter { $0.severity == level && !preferences.kept.contains($0.id) } }
     }
