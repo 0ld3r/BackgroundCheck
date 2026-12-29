@@ -36,7 +36,7 @@ final class AppModel: ObservableObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
 
-    init(demo: Bool = false) {
+    init(demo: Bool = false, loginItemEnabled: () -> Bool = { SMAppService.mainApp.status == .enabled }) {
         self.demo = demo
         store = Store()
         engine = Engine(store: store)
@@ -47,7 +47,8 @@ final class AppModel: ObservableObject {
         } else {
             snapshot = store.loadSnapshot()
             changes = store.loadChanges()
-            launchAtLogin = SMAppService.mainApp.status == .enabled
+            // macOS opens the copy that asked last, so a trial run doesn't ask.
+            launchAtLogin = !Store.isTrial && loginItemEnabled()
         }
     }
 
@@ -245,7 +246,7 @@ final class AppModel: ObservableObject {
     }
 
     func setLaunchAtLogin(_ on: Bool) {
-        guard !demo else { launchAtLogin = on; return }
+        guard !demo, !Store.isTrial else { launchAtLogin = on; return }
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {

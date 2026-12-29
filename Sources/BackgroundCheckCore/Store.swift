@@ -15,6 +15,11 @@ public final class Store: @unchecked Sendable {
         return d
     }()
 
+    /// True when the app's own files or the folders it checks have been pointed somewhere else.
+    public static var isTrial: Bool {
+        ["BACKGROUNDCHECK_HOME", "BACKGROUNDCHECK_SCAN_ROOT"].contains { !(ProcessInfo.processInfo.environment[$0] ?? "").isEmpty }
+    }
+
     /// `BACKGROUNDCHECK_HOME` overrides the folder, which is how tests and trial runs stay out of real data.
     public init(directory: URL? = nil) {
         if let directory {
