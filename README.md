@@ -23,12 +23,12 @@ BackgroundCheck sits in the menu bar and tells you when an app installs somethin
 
 ## Features
 
-| | | | |
-|:-:|---|:-:|---|
-| <img src="docs/icons/startup.svg" width="40" alt=""> | **Startup items**<br>New launch agents, daemons and helpers, noticed within seconds | <img src="docs/icons/extensions.svg" width="40" alt=""> | **Browser extensions**<br>Eight browsers, listed by profile |
-| <img src="docs/icons/security.svg" width="40" alt=""> | **Security settings**<br>FileVault, Firewall, Gatekeeper and seven more | <img src="docs/icons/files.svg" width="40" alt=""> | **Sensitive files**<br>Shell startup files, cron, SSH keys, hosts |
-| <img src="docs/icons/signer.svg" width="40" alt=""> | **Who made it**<br>The developer who signed each program | <img src="docs/icons/priority.svg" width="40" alt=""> | **Priorities**<br>What matters most is listed first |
-| <img src="docs/icons/undo.svg" width="40" alt=""> | **Reversible**<br>Removed items go to the Trash | <img src="docs/icons/private.svg" width="40" alt=""> | **Stays on your Mac**<br>No account, no analytics |
+<table>
+<tr><td><img src="docs/icons/startup.svg" width="40" alt=""></td><td><b>Startup items</b><br>New launch agents, daemons and helpers, noticed within seconds</td><td><img src="docs/icons/extensions.svg" width="40" alt=""></td><td><b>Browser extensions</b><br>Eight browsers, listed by profile</td></tr>
+<tr><td><img src="docs/icons/security.svg" width="40" alt=""></td><td><b>Security settings</b><br>FileVault, Firewall, Gatekeeper and seven more</td><td><img src="docs/icons/files.svg" width="40" alt=""></td><td><b>Sensitive files</b><br>Shell startup files, cron, SSH keys, hosts</td></tr>
+<tr><td><img src="docs/icons/signer.svg" width="40" alt=""></td><td><b>Who made it</b><br>The developer who signed each program</td><td><img src="docs/icons/priority.svg" width="40" alt=""></td><td><b>Priorities</b><br>What matters most is listed first</td></tr>
+<tr><td><img src="docs/icons/undo.svg" width="40" alt=""></td><td><b>Reversible</b><br>Removed items go to the Trash</td><td><img src="docs/icons/private.svg" width="40" alt=""></td><td><b>Stays on your Mac</b><br>No account, no analytics</td></tr>
+</table>
 
 ## Install
 
@@ -44,13 +44,13 @@ Requires macOS 13 or later. Tested on macOS 15, 26 and 27.
 
 ## What it watches
 
-| | |
-|---|---|
-| **Startup** | Launch agents and daemons, privileged helpers, login plug-ins, kernel and system extensions |
-| **Extensions** | Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox, Safari |
-| **Security** | FileVault, Firewall, System Integrity Protection, Gatekeeper, automatic updates, Remote Login, Screen Sharing, File Sharing |
-| **Files** | Shell startup files, crontab, SSH authorized keys, `/etc/hosts` |
-| **Management** | Configuration profiles and MDM enrolment |
+<table>
+<tr><td><b>Startup</b></td><td>Launch agents and daemons, privileged helpers, login plug-ins, kernel and system extensions</td></tr>
+<tr><td><b>Extensions</b></td><td>Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox, Safari</td></tr>
+<tr><td><b>Security</b></td><td>FileVault, Firewall, System Integrity Protection, Gatekeeper, automatic updates, Remote Login, Screen Sharing, File Sharing</td></tr>
+<tr><td><b>Files</b></td><td>Shell startup files, crontab, SSH authorized keys, <code>/etc/hosts</code></td></tr>
+<tr><td><b>Management</b></td><td>Configuration profiles and MDM enrolment</td></tr>
+</table>
 
 The first check records what is already on your Mac without raising alerts. After that you hear only about changes. Startup folders are watched all the time, everything else is checked on a schedule you choose (hourly by default).
 
@@ -75,11 +75,11 @@ It runs with your own user rights. Malware running as the same user could quit i
 
 ## Priorities
 
-| | |
-|---|---|
-| 🔴 **High** | A new startup item that is unsigned, tampered with, a script or system command, or can't be checked. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off. |
-| 🟠 **Medium** | A startup item from a developer who is new on this Mac, or one started with its own arguments. A new browser extension. Firewall off, or remote access opened. |
-| ⚪️ **Low** | An update from a developer you already have. Something removed. |
+<table>
+<tr><td>🔴 <b>High</b></td><td>A new startup item that is unsigned, tampered with, a script or system command, or can't be checked. A login plug-in, a new SSH key or a configuration profile. FileVault, Gatekeeper or System Integrity Protection turned off.</td></tr>
+<tr><td>🟠 <b>Medium</b></td><td>A startup item from a developer who is new on this Mac, or one started with its own arguments. A new browser extension. Firewall off, or remote access opened.</td></tr>
+<tr><td>⚪️ <b>Low</b></td><td>An update from a developer you already have. Something removed.</td></tr>
+</table>
 
 In Settings you choose which of these send a notification. The priority says how soon something deserves a look, not whether it is harmful.
 

@@ -37,6 +37,13 @@ on run {mountPath, appName}
     set text size of options to 13
     set position of item appName of image to {170, 180}
     set position of item "Applications" of image to {470, 180}
+    -- Some people let Finder show hidden files. Left alone, these would cover the picture and push the
+    -- icons down, so they go outside the window.
+    repeat with folderName in {".background", ".fseventsd"}
+      try
+        set position of item folderName of image to {900, 180}
+      end try
+    end repeat
     update image without registering applications
     -- Last, because hiding the bars resizes the window, and saved only if the window stays open a moment.
     set bounds of view to {200, 200, 840, 600}
