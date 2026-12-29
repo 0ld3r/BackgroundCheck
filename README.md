@@ -10,7 +10,7 @@
 ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-2B323D?style=flat-square)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-00167F?style=flat-square)](LICENSE)
 
-[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Reviewing](#reviewing) · [Removing things](#removing-things) · [Privacy](#privacy) · [Support](#support)
+[Install](#install) · [Update](#update) · [Uninstall](#uninstall) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Reviewing](#reviewing) · [Removing things](#removing-things) · [Privacy](#privacy) · [Support](#support)
 
 <img src="docs/screenshots/hero.png" width="860" alt="The menu bar view in front of the main window, listing startup items with their signers">
 
@@ -40,7 +40,50 @@ Or with [Homebrew](https://brew.sh):
 brew install --cask 0ld3r/tap/backgroundcheck
 ```
 
-Requires macOS 13 or later. Tested on macOS 15, 26 and 27.
+Requires macOS 13 or later. Tested on macOS 15, 26 and 27. The same download works on Apple silicon and Intel.
+
+## Update
+
+BackgroundCheck looks for a new version once a day and shows it in the menu. It doesn't replace itself. Your settings and history are kept.
+
+**Downloaded from GitHub**
+
+1. Quit BackgroundCheck with the power button in its menu.
+2. [Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest) and drag it to Applications.
+3. Choose **Replace** and open the app again.
+
+**Installed with Homebrew**
+
+```sh
+brew update
+brew upgrade --cask 0ld3r/tap/backgroundcheck
+```
+
+## Uninstall
+
+**Downloaded from GitHub**
+
+1. In Settings, turn off **Open at login**.
+2. Quit BackgroundCheck with the power button in its menu.
+3. Drag BackgroundCheck from Applications to the Trash.
+
+To remove your settings and history too, choose **Go → Go to Folder** in Finder and delete these:
+
+```
+~/Library/Application Support/BackgroundCheck
+~/Library/Caches/io.github.0ld3r.BackgroundCheck
+~/Library/HTTPStorages/io.github.0ld3r.BackgroundCheck
+```
+
+**Installed with Homebrew**
+
+```sh
+brew uninstall --cask backgroundcheck
+```
+
+Add `--zap` to remove your settings and history too.
+
+Uninstalling doesn't bring back startup items you removed. They stay in the Trash until you empty it.
 
 ## What it watches
 
@@ -103,7 +146,7 @@ Removing a startup item doesn't uninstall the app that created it, and the app m
 
 ## Privacy
 
-Everything stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off.
+Everything it records stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off.
 
 ## Build from source
 
