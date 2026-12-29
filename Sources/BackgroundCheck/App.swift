@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { show(.history) }
+        await MainActor.run { show(.history, reviewing: true) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -43,9 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    func show(_ tab: MainView.Tab) {
+    func show(_ tab: MainView.Tab, reviewing: Bool = false) {
         // A fresh view each time keeps the requested tab simple; the model holds all the state.
-        let controller = NSHostingController(rootView: MainView(model: model, tab: tab))
+        let controller = NSHostingController(rootView: MainView(model: model, tab: tab, reviewing: reviewing))
         if window == nil {
             let created = NSWindow(contentViewController: controller)
             created.title = "BackgroundCheck"
@@ -78,7 +78,7 @@ struct BackgroundCheckApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(model: delegate.model) { delegate.show($0) }
+            PopoverView(model: delegate.model, openWindow: { delegate.show($0) }, startReview: { delegate.show(.startup, reviewing: true) })
         } label: {
             MenuIcon(model: delegate.model)
         }
@@ -151,6 +151,7 @@ enum CommandLineMode {
             let folder = URL(fileURLWithPath: directory)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             save(framed(PopoverView(model: model)), to: folder.appendingPathComponent("menu.png"))
+            save(framed(MainView(model: model, reviewing: true, scrolls: false)), to: folder.appendingPathComponent("review.png"))
             save(hero(model), to: folder.appendingPathComponent("hero.png"))
             for tab in MainView.Tab.allCases {
                 save(framed(MainView(model: model, tab: tab, scrolls: false)), to: folder.appendingPathComponent("\(tab.rawValue).png"))
@@ -176,7 +177,7 @@ enum CommandLineMode {
     static func hero(_ model: AppModel) -> some View {
         HStack(alignment: .top, spacing: 28) {
             PopoverView(model: model).modifier(Panel())
-            MainView(model: model, scrolls: false).frame(height: 505, alignment: .top).modifier(Panel())
+            MainView(model: model, scrolls: false).frame(height: 528, alignment: .top).modifier(Panel())
         }
             .padding(48)
             .background(LinearGradient(colors: [Color(red: 0.80, green: 0.92, blue: 1.0), Color(red: 0.47, green: 0.71, blue: 0.98)],

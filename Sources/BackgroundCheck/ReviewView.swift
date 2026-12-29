@@ -1,0 +1,173 @@
+import AppKit
+import BackgroundCheckCore
+import SwiftUI
+
+/// What is waiting, most severe first. The same list in the menu and at the top of the window.
+struct ReviewList: View {
+    @ObservedObject var model: AppModel
+    let start: () -> Void
+
+    var body: some View {
+        let notes = model.notes
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SectionTitle(L("Review"))
+                    Spacer()
+                    if model.canReview {
+                        Button(L("Start review"), action: start)
+                            .buttonStyle(.plain).font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
+                    }
+                }
+                ForEach(notes.prefix(5)) { note in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(note.severity.color).frame(width: 7, height: 7)
+                        Text(text(note)).font(.callout).lineLimit(2)
+                        Spacer(minLength: 4)
+                        Text(L(note.severity.title)).font(.caption).foregroundStyle(note.severity.color)
+                    }
+                }
+            }
+        }
+    }
+
+    private func text(_ note: Note) -> String {
+        switch note {
+        case .setting(let item): return "\(L(item.name)): \(L(item.detail))"
+        case .change(let change):
+            return (change.kind == .added ? L("New") : L("Changed")) + ": " + displayName(change.item)
+        case .incomplete(let groups):
+            return L("Could not check: %@", groups.map { L($0.title) }.joined(separator: ", "))
+        case .stale(let date):
+            return date.map { L("Not checked since %@", Format.short($0)) } ?? L("Not checked yet")
+        }
+    }
+}
+
+/// One finding with what is known about it, and the decision.
+struct ReviewView: View {
+    @ObservedObject var model: AppModel
+    let note: Note
+    let number: Int
+    let total: Int
+    let remove: (Item) -> Void
+    let skip: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(L("%d of %d", number, total)).font(.title3.weight(.semibold))
+                Spacer()
+                Button(L("Close"), action: close).buttonStyle(PillButtonStyle())
+            }
+            if let recorded = note.item {
+                // The snapshot may know more than the change did when it was written.
+                let item = model.snapshot?.items[recorded.id] ?? recorded
+                Card {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill(note.severity.color).frame(width: 8, height: 8)
+                            Text(displayName(item)).font(.title3.weight(.semibold)).lineLimit(2).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Text(L(note.severity.title)).font(.callout).foregroundStyle(note.severity.color)
+                        }
+                        Text(L(explanation(item.category))).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 5)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(facts(item), id: \.title) { fact($0) }
+                }
+                if let message = model.message {
+                    Text(message).font(.callout).foregroundStyle(.orange)
+                }
+                HStack(spacing: 8) {
+                    Button(L("Keep")) { model.keep(note) }.buttonStyle(PillButtonStyle())
+                    action(item)
+                    Spacer()
+                    Button(L("Later"), action: skip).buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Removing an extension or changing a setting happens in another app: look again on the way back.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.check() }
+    }
+
+    @ViewBuilder private func action(_ item: Item) -> some View {
+        if item.category.removable, !Removal.isOwn(item) {
+            Button(L("Remove")) { remove(item) }.buttonStyle(PillButtonStyle())
+        } else if Removal.openCommands(for: item) != nil {
+            Button(L("Remove in browser")) { model.openInBrowser(item) }.buttonStyle(PillButtonStyle())
+        } else if settingsPane(item) != nil {
+            Button(L("Open System Settings")) { model.openSettings(item) }.buttonStyle(PillButtonStyle())
+        } else if item.path != nil {
+            Button(L("Show in Finder")) { model.reveal(item) }.buttonStyle(PillButtonStyle())
+        }
+    }
+
+    private struct Fact { var title, value: String; var warning = false }
+
+    private func fact(_ fact: Fact) -> some View {
+        Card {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(fact.title).font(.callout).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                Text(fact.value).font(.callout).foregroundStyle(fact.warning ? Color.orange : Color.primary).lineLimit(4).truncationMode(.middle).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func facts(_ item: Item) -> [Fact] {
+        var facts = [Fact(title: L("Type"), value: displaySection(item))]
+        if item.category == .setting {
+            facts.append(Fact(title: L("Now"), value: L(item.detail), warning: true))
+        } else if !item.detail.isEmpty, item.detail != item.path {
+            facts.append(Fact(title: item.program == nil ? L("Details") : L("Runs"), value: item.detail))
+        }
+        if let signer = signerText(item.signer) { facts.append(Fact(title: L("Signed by"), value: signer.text, warning: signer.warning)) }
+        if let path = item.path { facts.append(Fact(title: L("File"), value: path)) }
+        if case .change(let change) = note {
+            facts.append(Fact(title: change.kind == .added ? L("Added") : L("Changed"), value: Format.full(change.date)))
+        }
+        return facts
+    }
+}
+
+/// What this kind of item can do. English text, also the localization key.
+func explanation(_ category: BackgroundCheckCore.Category) -> String {
+    switch category {
+    case .launchAgentUser, .launchAgentSystem: return "Starts by itself when you log in."
+    case .launchDaemon: return "Starts with the Mac, before anyone logs in, usually with administrator rights."
+    case .helper: return "Lets an app do things that need administrator rights."
+    case .authPlugin: return "Takes part in logging in to this Mac."
+    case .kernelExtension: return "Runs inside the macOS kernel, with access to everything."
+    case .systemExtension: return "Extends macOS, for example with a driver or a network filter."
+    case .cron: return "Runs commands on a schedule."
+    case .shellFile: return "Runs every time a Terminal window opens."
+    case .sshKeys: return "Lets the holder of a listed key log in to this Mac without a password."
+    case .hosts: return "Decides which server a web address leads to."
+    case .profile: return "Can change and lock settings on this Mac. Common on a work or school Mac."
+    case .browserExtension: return "May read and change the web pages you visit, depending on what it was allowed to do."
+    case .setting: return "This setting is not in its safe state."
+    }
+}
+
+/// The page in System Settings where the item can be changed, or nil when there is none.
+func settingsPane(_ item: Item) -> String? {
+    switch item.category {
+    case .profile: return "com.apple.Profiles-Settings.extension"
+    case .systemExtension: return "com.apple.LoginItems-Settings.extension"
+    case .setting:
+        switch item.name {
+        case "FileVault", "Gatekeeper": return "com.apple.settings.PrivacySecurity.extension"
+        case "Firewall": return "com.apple.Network-Settings.extension?Firewall"
+        case "Remote Login (SSH)", "Screen Sharing", "File Sharing": return "com.apple.Sharing-Settings.extension"
+        case "Automatic macOS updates", "Security responses and system files", "XProtect and Gatekeeper data updates":
+            return "com.apple.Software-Update-Settings.extension"
+        // System Integrity Protection can only be changed in recovery mode.
+        default: return nil
+        }
+    default: return nil
+    }
+}

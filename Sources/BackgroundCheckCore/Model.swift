@@ -177,6 +177,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var groups: Set<WatchGroup> = Set(WatchGroup.allCases)
     public var muted: Set<String> = []
     public var reviewedAt = Date.distantPast
+    /// Notes the user has looked at one by one and decided to keep.
+    public var kept: Set<String> = []
     public var language = "system"
     public var checkForUpdates = true
     public var lastUpdateCheck = Date.distantPast
@@ -195,6 +197,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         groups = try read(.groups, groups)
         muted = try read(.muted, muted)
         reviewedAt = try read(.reviewedAt, reviewedAt)
+        kept = try read(.kept, kept)
         language = try read(.language, language)
         checkForUpdates = try read(.checkForUpdates, checkForUpdates)
         lastUpdateCheck = try read(.lastUpdateCheck, lastUpdateCheck)
@@ -208,13 +211,14 @@ public struct Preferences: Codable, Equatable, Sendable {
         try values.encode(groups, forKey: .groups)
         try values.encode(muted, forKey: .muted)
         try values.encode(reviewedAt, forKey: .reviewedAt)
+        try values.encode(kept, forKey: .kept)
         try values.encode(language, forKey: .language)
         try values.encode(checkForUpdates, forKey: .checkForUpdates)
         try values.encode(lastUpdateCheck, forKey: .lastUpdateCheck)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case intervalMinutes, notifyFrom, sound, groups, muted, reviewedAt, language, checkForUpdates, lastUpdateCheck
+        case intervalMinutes, notifyFrom, sound, groups, muted, reviewedAt, kept, language, checkForUpdates, lastUpdateCheck
     }
 }
 

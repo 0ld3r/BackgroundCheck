@@ -4,32 +4,13 @@ import BackgroundCheckCore
 struct PopoverView: View {
     @ObservedObject var model: AppModel
     var openWindow: (MainView.Tab) -> Void = { _ in }
+    var startReview: () -> Void = {}
 
     var body: some View {
-        let notes = model.notes
         VStack(alignment: .leading, spacing: 16) {
             StatusSummary(model: model, size: 30)
             CountTiles(model: model, open: openWindow)
-            if !notes.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        SectionTitle(L("Review"))
-                        Spacer()
-                        if model.hasUnreviewedChanges {
-                            Button(L("Mark as reviewed")) { model.markReviewed() }
-                                .buttonStyle(.plain).font(.caption).foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    ForEach(notes.prefix(5)) { note in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(note.severity.color).frame(width: 7, height: 7)
-                            Text(text(note)).font(.callout).lineLimit(2)
-                            Spacer(minLength: 4)
-                            Text(L(note.severity.title)).font(.caption).foregroundStyle(note.severity.color)
-                        }
-                    }
-                }
-            }
+            ReviewList(model: model, start: startReview)
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(L("Recent changes"))
                 if model.changes.isEmpty {
@@ -64,17 +45,5 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 340)
-    }
-
-    func text(_ note: Note) -> String {
-        switch note {
-        case .setting(let item): return "\(L(item.name)): \(L(item.detail))"
-        case .change(let change):
-            return (change.kind == .added ? L("New") : L("Changed")) + ": " + displayName(change.item)
-        case .incomplete(let groups):
-            return L("Could not check: %@", groups.map { L($0.title) }.joined(separator: ", "))
-        case .stale(let date):
-            return date.map { L("Not checked since %@", Format.short($0)) } ?? L("Not checked yet")
-        }
     }
 }

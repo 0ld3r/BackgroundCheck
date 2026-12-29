@@ -52,6 +52,7 @@ final class AppModel: ObservableObject {
         Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences,
                         lastCheck: lastCheck ?? (demo ? Date() : nil), failed: failedGroups)
     }
+    var canReview: Bool { notes.contains { $0.item != nil } }
     var hasUnreviewedChanges: Bool { notes.contains { if case .change = $0 { return true } else { return false } } }
 
     /// Set while a new or changed item waits for review.
@@ -141,6 +142,9 @@ final class AppModel: ObservableObject {
                     !preferences.muted.contains(change.item.id) && preferences.notifyFrom.map { change.severity >= $0 } ?? false
                 })
             }
+            var settled = preferences
+            settled.forgetSettledReviews(snapshot: result.snapshot, changes: changes)
+            if settled != preferences { update { $0 = settled } }
             if checkAgain { checkAgain = false; check() }
         }
     }
@@ -184,6 +188,8 @@ final class AppModel: ObservableObject {
 
     func markReviewed() { update { $0.reviewedAt = Date() } }
 
+    func keep(_ note: Note) { update { $0.kept.insert(note.id) } }
+
     func toggleMute(_ item: Item) {
         update { if !$0.muted.insert(item.id).inserted { $0.muted.remove(item.id) } }
     }
@@ -223,6 +229,11 @@ final class AppModel: ObservableObject {
     func reveal(_ item: Item) {
         guard let path = item.path else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    func openSettings(_ item: Item) {
+        guard !demo, let pane = settingsPane(item), let url = URL(string: "x-apple.systempreferences:" + pane) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     func setLaunchAtLogin(_ on: Bool) {

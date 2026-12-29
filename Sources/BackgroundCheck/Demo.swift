@@ -11,8 +11,9 @@ enum Demo {
             snapshot.items[item.id] = item
         }
         func agent(_ category: BackgroundCheckCore.Category, _ name: String, _ program: String, _ signer: Signer) -> Item {
-            let item = Item(category: category, key: name, name: name, detail: program,
+            var item = Item(category: category, key: name, name: name, detail: program,
                             path: "/Library/LaunchAgents/\(name).plist", fingerprint: "a", label: name)
+            item.program = program
             add(item, signer)
             return item
         }

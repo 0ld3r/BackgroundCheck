@@ -10,7 +10,7 @@
 ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-2B323D?style=flat-square)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-00167F?style=flat-square)](LICENSE)
 
-[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Removing things](#removing-things) · [Privacy](#privacy) · [Support](#support)
+[Install](#install) · [What it watches](#what-it-watches) · [Priorities](#priorities) · [Reviewing](#reviewing) · [Removing things](#removing-things) · [Privacy](#privacy) · [Support](#support)
 
 <img src="docs/screenshots/hero.png" width="860" alt="The menu bar view in front of the main window, listing startup items with their signers">
 
@@ -38,7 +38,7 @@ brew install --cask 0ld3r/tap/backgroundcheck
 
 Or download the zip from [Releases](https://github.com/0ld3r/BackgroundCheck/releases/latest), unpack it and drag the app to Applications. Releases are signed with a Developer ID and notarized by Apple.
 
-Requires macOS 13 or later. Developed and tested on macOS 26.
+Requires macOS 13 or later. Tested on macOS 15, 26 and 27.
 
 ## What it watches
 
@@ -79,6 +79,14 @@ It runs with your own user rights. Malware running as the same user could quit i
 | ⚪️ **Low** | An update from a developer you already have. Something removed. |
 
 In Settings you choose which of these send a notification. The priority says how soon something deserves a look, not whether it is harmful.
+
+## Reviewing
+
+Whatever is new or needs attention is listed at the top of the window and in the menu. *Start review* goes through the list one item at a time: what it does, who signed it and which file it belongs to. Keep it, remove it or leave it for later. If something you kept changes, you are asked again.
+
+<p align="center">
+<img src="docs/screenshots/review.png" width="60%" alt="One new startup item with its program, signer and file, and buttons to keep or remove it">
+</p>
 
 ## Removing things
 

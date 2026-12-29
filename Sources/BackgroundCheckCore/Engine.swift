@@ -173,6 +173,6 @@ public enum Attention {
                   !preferences.muted.contains(change.item.id) else { continue }
             notes.append(.change(change))
         }
-        return Severity.allCases.reversed().flatMap { level in notes.filter { $0.severity == level } }
+        return Severity.allCases.reversed().flatMap { level in notes.filter { $0.severity == level && !preferences.kept.contains($0.id) } }
     }
 }

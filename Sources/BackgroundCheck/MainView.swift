@@ -16,32 +16,28 @@ struct MainView: View {
     }
 
     @ObservedObject var model: AppModel
-    @State var tab: Tab = .startup
+    @State private var tab: Tab
     @State private var removing: Item?
     @State private var resetting = false
+    /// Set while going through what is waiting, one at a time.
+    @State private var review: ReviewQueue?
     /// Off when rendering screenshots: the renderer does not draw scroll view content.
-    var scrolls = true
+    let scrolls: Bool
+
+    init(model: AppModel, tab: Tab = .startup, reviewing: Bool = false, scrolls: Bool = true) {
+        self.model = model
+        self.scrolls = scrolls
+        _tab = State(initialValue: tab)
+        _review = State(initialValue: reviewing ? ReviewQueue(model.notes) : nil)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                StatusSummary(model: model, size: 34)
-                Spacer()
-                if model.hasUnreviewedChanges {
-                    Button(L("Mark as reviewed")) { model.markReviewed() }.buttonStyle(PillButtonStyle())
-                }
-                Button(model.checking ? L("Checking…") : L("Check now")) { model.check() }
-                    .buttonStyle(PillButtonStyle(prominent: true)).disabled(model.checking)
-            }
-            CountTiles(model: model) { tab = $0 }
-            Choice(options: Tab.allCases.map { ($0, L($0.title)) }, selection: $tab)
-            if let message = model.message {
-                Text(message).font(.callout).foregroundStyle(.orange)
-            }
-            if scrolls {
-                ScrollView { content.padding(.bottom, 10) }
+        Group {
+            if let review, let (note, number) = review.current(in: model.notes) {
+                ReviewView(model: model, note: note, number: number, total: review.ids.count,
+                           remove: { removing = $0 }, skip: { self.review?.skip(note) }, close: { self.review = nil })
             } else {
-                content
+                overview
             }
         }
         .padding(18)
@@ -58,6 +54,31 @@ struct MainView: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: {
             Text(L("History is cleared and the current state becomes the new starting point."))
+        }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                StatusSummary(model: model, size: 34)
+                Spacer()
+                if model.hasUnreviewedChanges {
+                    Button(L("Mark as reviewed")) { model.markReviewed() }.buttonStyle(PillButtonStyle())
+                }
+                Button(model.checking ? L("Checking…") : L("Check now")) { model.check() }
+                    .buttonStyle(PillButtonStyle(prominent: true)).disabled(model.checking)
+            }
+            CountTiles(model: model) { tab = $0 }
+            ReviewList(model: model) { review = ReviewQueue(model.notes) }
+            Choice(options: Tab.allCases.map { ($0, L($0.title)) }, selection: $tab)
+            if let message = model.message {
+                Text(message).font(.callout).foregroundStyle(.orange)
+            }
+            if scrolls {
+                ScrollView { content.padding(.bottom, 10) }
+            } else {
+                content
+            }
         }
     }
 

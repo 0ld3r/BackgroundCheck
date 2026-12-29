@@ -163,6 +163,65 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(notes.map(\.id), ["stale"])
     }
 
+    func testReviewGoesThroughWaitingItemsOneAtATime() throws {
+        var snapshot = Snapshot()
+        let firewall = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
+        let profile = Item(category: .profile, key: "id:a", name: "Work")
+        let cron = Item(category: .cron, key: "crontab", name: "crontab")
+        snapshot.items = [firewall.id: firewall, profile.id: profile, cron.id: cron]
+        let changes = [Change(date: Date(), kind: .added, item: cron, severity: .low),
+                       Change(date: Date(), kind: .added, item: profile, severity: .high)]
+        var preferences = Preferences()
+        func notes() -> [Note] {
+            Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: Date(), failed: [.browsers])
+        }
+        // A failed check is shown but there is nothing to decide about it.
+        XCTAssertEqual(notes().count, 4)
+        var queue = try XCTUnwrap(ReviewQueue(notes()))
+        XCTAssertEqual(queue.ids.count, 3)
+
+        var current = try XCTUnwrap(queue.current(in: notes()))
+        XCTAssertEqual(current.note.item, profile)
+        XCTAssertEqual(current.number, 1)
+        preferences.kept.insert(current.note.id)
+        current = try XCTUnwrap(queue.current(in: notes()))
+        XCTAssertEqual(current.note.item, firewall)
+        XCTAssertEqual(current.number, 2)
+        queue.skip(current.note)
+        current = try XCTUnwrap(queue.current(in: notes()))
+        XCTAssertEqual(current.note.item, cron)
+        preferences.kept.insert(current.note.id)
+        XCTAssertNil(queue.current(in: notes()))
+        XCTAssertEqual(notes().compactMap(\.item), [firewall], "a skipped item stays in the list")
+
+        XCTAssertNil(ReviewQueue([.incomplete([.browsers]), .stale(nil)]))
+    }
+
+    func testKeepingCoversOnlyWhatWasSeen() {
+        let off = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
+        let on = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "on", fingerprint: "on")
+        let agent = Item(category: .launchAgentUser, key: "a.plist", name: "a")
+        let first = Change(date: Date(), kind: .added, item: agent)
+        var snapshot = Snapshot()
+        snapshot.items = [off.id: off, agent.id: agent]
+        var preferences = Preferences()
+        preferences.kept = [Note.setting(off).id, Note.change(first).id, "change|long gone"]
+
+        preferences.forgetSettledReviews(snapshot: snapshot, changes: [first])
+        XCTAssertEqual(preferences.kept, [Note.setting(off).id, Note.change(first).id])
+        XCTAssertTrue(Attention.notes(snapshot: snapshot, changes: [first], preferences: preferences, lastCheck: Date()).isEmpty)
+
+        // The same item changing again is a new question.
+        let second = Change(date: Date(), kind: .changed, item: agent)
+        XCTAssertEqual(Attention.notes(snapshot: snapshot, changes: [second, first], preferences: preferences, lastCheck: Date()).map(\.id),
+                       [Note.change(second).id])
+
+        // So is a setting that was switched on in between.
+        snapshot.items[on.id] = on
+        preferences.forgetSettledReviews(snapshot: snapshot, changes: [first])
+        XCTAssertEqual(preferences.kept, [Note.change(first).id])
+    }
+
     func testSeverityFollowsWhoSignedTheProgram() {
         func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: BackgroundCheckCore.Category = .launchAgentUser,
                      launch: Item.Launch = .plain, program: String = "/a") -> Severity {
