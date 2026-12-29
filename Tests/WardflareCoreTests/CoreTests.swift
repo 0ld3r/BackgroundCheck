@@ -524,4 +524,20 @@ final class CoreTests: XCTestCase {
         try Data(#"{"appname":{"message":"Tidy Tabs"}}"#.utf8).write(to: base.appendingPathComponent("_locales/en/messages.json"))
         XCTAssertEqual(Collectors.chromiumExtensionName(temp.appendingPathComponent("ext")), "Tidy Tabs")
     }
+
+    func testTheTimeLimitHoldsWhenAChildKeepsTheOutputOpen() {
+        for script in ["sleep 5 & echo done", "exec >&- 2>&-; sleep 5"] {
+            let start = Date()
+            XCTAssertThrowsError(try Shell.run("/bin/sh", ["-c", script], timeout: 0.5), script)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 3, script)
+        }
+        XCTAssertEqual(try Shell.run("/bin/sh", ["-c", "echo done; exit 3"]).status, 3)
+    }
+
+    func testCommandsThatRunOutOfTimeLeaveNothingBlocked() throws {
+        DispatchQueue.concurrentPerform(iterations: 80) { _ in
+            _ = try? Shell.run("/bin/sh", ["-c", "sleep 8 & echo done"], timeout: 0.05)
+        }
+        XCTAssertEqual(try Shell.run("/bin/echo", ["still here"], timeout: 3).output, "still here\n")
+    }
 }

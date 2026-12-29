@@ -2,6 +2,10 @@
 
 What changed for people who use the app. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- A system tool that never finishes no longer stops the checks
+
 ## 1.1.0 (2026-12-29)
 
 - *Report a bug* in Settings opens the bug report form with your app and macOS versions filled in
