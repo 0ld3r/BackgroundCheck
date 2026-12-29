@@ -24,6 +24,16 @@ struct MainView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                StatusSummary(model: model, size: 34)
+                Spacer()
+                if model.hasUnreviewedChanges {
+                    Button(L("Mark as reviewed")) { model.markReviewed() }.buttonStyle(PillButtonStyle())
+                }
+                Button(model.checking ? L("Checking…") : L("Check now")) { model.check() }
+                    .buttonStyle(PillButtonStyle(prominent: true)).disabled(model.checking)
+            }
+            CountTiles(model: model) { tab = $0 }
             Choice(options: Tab.allCases.map { ($0, L($0.title)) }, selection: $tab)
             if let message = model.message {
                 Text(message).font(.callout).foregroundStyle(.orange)
@@ -36,7 +46,7 @@ struct MainView: View {
         }
         .padding(18)
         .frame(width: 540)
-        .frame(minHeight: scrolls ? 460 : nil, alignment: .top)
+        .frame(minHeight: scrolls ? 520 : nil, alignment: .top)
         .alert(L("Move to Trash?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(L("Move to Trash"), role: .destructive) { if let item = removing { model.remove(item) } }
             Button(L("Cancel"), role: .cancel) {}
@@ -81,6 +91,9 @@ struct MainView: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
+                        if let severity = model.severity(of: item) {
+                            Circle().fill(severity.color).frame(width: 7, height: 7).accessibilityLabel(L(severity.title))
+                        }
                         Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
                         if muted { Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary) }
                     }

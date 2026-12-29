@@ -47,6 +47,13 @@ final class AppModel: ObservableObject {
     var notes: [Note] {
         Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: lastCheck ?? (demo ? Date() : nil))
     }
+    var hasUnreviewedChanges: Bool { notes.contains { if case .change = $0 { return true } else { return false } } }
+
+    /// Set while a new or changed item waits for review.
+    func severity(of item: Item) -> Severity? {
+        for case .change(let change) in notes where change.item.id == item.id { return change.severity }
+        return nil
+    }
     func count(_ group: WatchGroup) -> Int { items.filter { $0.category.group == group }.count }
     var settings: [Item] { items.filter { $0.category == .setting }.sorted { $0.name < $1.name } }
     var settingsInOrder: Int { settings.filter(SecuritySettings.isAsExpected).count }

@@ -1,19 +1,6 @@
 import SwiftUI
 import BackgroundCheckCore
 
-struct Tile: View {
-    let value: String, title: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: 20, weight: .semibold, design: .rounded))
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06)))
-    }
-}
-
 struct PopoverView: View {
     @ObservedObject var model: AppModel
     var openWindow: (MainView.Tab) -> Void = { _ in }
@@ -21,28 +8,14 @@ struct PopoverView: View {
     var body: some View {
         let notes = model.notes
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Mark(alert: !notes.isEmpty).frame(width: 30, height: 30)
-                    .foregroundStyle(notes.first.map { max($0.severity, .medium).color } ?? .green)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(notes.isEmpty ? L("All clear") : notes.count == 1 ? L("1 thing to review") : L("%d things to review", notes.count))
-                        .font(.title3.weight(.semibold))
-                    if let last = model.lastCheck {
-                        Text(L("Checked %@", Format.short(last))).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                Tile(value: "\(model.count(.startup))", title: L("Startup"))
-                Tile(value: "\(model.count(.browsers))", title: L("Extensions"))
-                Tile(value: "\(model.settingsInOrder)/\(model.settings.count)", title: L("Security"))
-            }
+            StatusSummary(model: model, size: 30)
+            CountTiles(model: model, open: openWindow)
             if !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         SectionTitle(L("Review"))
                         Spacer()
-                        if notes.contains(where: { if case .change = $0 { return true } else { return false } }) {
+                        if model.hasUnreviewedChanges {
                             Button(L("Mark as reviewed")) { model.markReviewed() }
                                 .buttonStyle(.plain).font(.caption).foregroundStyle(Color.accentColor)
                         }

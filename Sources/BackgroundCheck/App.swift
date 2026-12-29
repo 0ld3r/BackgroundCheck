@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             created.title = "BackgroundCheck"
             created.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             created.isReleasedWhenClosed = false
-            created.setContentSize(NSSize(width: 540, height: 640))
+            created.setContentSize(NSSize(width: 540, height: 720))
             created.center()
             window = created
         } else {
@@ -177,7 +177,7 @@ enum CommandLineMode {
     static func hero(_ model: AppModel) -> some View {
         HStack(alignment: .top, spacing: 28) {
             PopoverView(model: model).modifier(Panel())
-            MainView(model: model, scrolls: false).frame(height: 514, alignment: .top).modifier(Panel())
+            MainView(model: model, scrolls: false).frame(height: 505, alignment: .top).modifier(Panel())
         }
             .padding(48)
             .background(LinearGradient(colors: [Color(red: 0.72, green: 0.90, blue: 0.82), Color(red: 0.45, green: 0.74, blue: 0.66)],
