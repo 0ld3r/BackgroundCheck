@@ -1,7 +1,7 @@
 import Foundation
 
 public enum RemovalError: Error, Equatable {
-    case notAllowed, symbolicLink, cancelled, failed(String)
+    case notAllowed, symbolicLink, cancelled, finderNotAllowed, failed(String)
 }
 
 public enum Removal {
@@ -57,13 +57,20 @@ public enum Removal {
         guard let result = try? Shell.run("/usr/bin/osascript", [
             "-e", "on run argv", "-e", "set f to POSIX file (item 1 of argv) as alias",
             "-e", "tell application \"Finder\" to delete f", "-e", "end run", "--", url.path,
-        ], timeout: 120) else { return .failed("Finder could not be reached") }
+        ], timeout: 600) else { return .failed("Finder could not be reached") }
         if result.status == 0 {
             if stillThere() { return .failed("The item is still in place") }
             stop()
             return nil
         }
-        return result.output.contains("-128") ? .cancelled : .failed(String(result.output.prefix(160)))
+        return finderError(result.output)
+    }
+
+    static func finderError(_ output: String) -> RemovalError {
+        if output.contains("(-128)") { return .cancelled }
+        // The user has turned down the request to control Finder, now or earlier.
+        if output.contains("(-1743)") { return .finderNotAllowed }
+        return .failed(String(output.prefix(160)))
     }
 
     /// `open` commands, in order, that show an extension's page in the right browser profile, or nil

@@ -223,6 +223,7 @@ struct SettingsView: View {
                         if let version = model.availableUpdate {
                             Button(L("Get version %@", version)) { model.openReleasePage() }.buttonStyle(SmallPillButtonStyle())
                         } else {
+                            if let status = model.updateStatus { Text(status).font(.caption).foregroundStyle(.secondary) }
                             Button(L("Check now")) { model.checkForUpdate(force: true) }.buttonStyle(SmallPillButtonStyle())
                         }
                     }

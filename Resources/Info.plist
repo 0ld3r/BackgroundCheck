@@ -8,14 +8,14 @@
 	<key>CFBundleExecutable</key><string>BackgroundCheck</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
 	<key>CFBundleVersion</key><string>1</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleLocalizations</key><array><string>en</string><string>fi</string></array>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-	<key>NSAppleEventsUsageDescription</key><string>BackgroundCheck asks Finder to move a startup item you chose to the Trash.</string>
+	<key>NSAppleEventsUsageDescription</key><string>BackgroundCheck asks Finder to move the startup item you chose to the Trash. It uses this for nothing else.</string>
 	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 0ld3r</string>
 </dict>
 </plist>

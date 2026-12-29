@@ -104,6 +104,12 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "g", name: "io.github.0ld3r.backgroundcheck.helper", path: url.path)))
     }
 
+    func testFinderErrorsAreToldApart() {
+        XCTAssertEqual(Removal.finderError("43:55: execution error: User canceled. (-128)"), .cancelled)
+        XCTAssertEqual(Removal.finderError("43:55: execution error: Not authorized to send Apple events to Finder. (-1743)"), .finderNotAllowed)
+        XCTAssertEqual(Removal.finderError("execution error: Finder got an error (-10000)"), .failed("execution error: Finder got an error (-10000)"))
+    }
+
     func testRemovingALinkLeavesItsTargetAlone() throws {
         // Moves a file to the real Trash, so it only runs when asked for.
         try XCTSkipUnless(ProcessInfo.processInfo.environment["BACKGROUNDCHECK_TRASH_TESTS"] == "1")

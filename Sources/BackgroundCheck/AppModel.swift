@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     @Published var checking = false
     @Published var message: String?
     @Published var availableUpdate: String?
+    /// Answer to the last check the user asked for.
+    @Published var updateStatus: String?
     @Published var launchAtLogin = false
 
     let store: Store
@@ -181,6 +183,9 @@ final class AppModel: ObservableObject {
             case nil, .cancelled: message = nil
             case .notAllowed: message = L("This item cannot be removed from here.")
             case .symbolicLink: message = L("This item is a link. Remove it in Finder.")
+            case .finderNotAllowed:
+                message = L("BackgroundCheck may not control Finder. Move the item to the Trash in the Finder window that opened.")
+                reveal(item)
             case .failed(let text): message = L("Could not remove the item.") + " " + text
             }
             check()
@@ -234,12 +239,17 @@ final class AppModel: ObservableObject {
               force || Date().timeIntervalSince(preferences.lastUpdateCheck) > 86_400,
               let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { return }
         update { $0.lastUpdateCheck = Date() }
+        updateStatus = nil
         Task {
             guard let (data, _) = try? await URLSession.shared.data(from: url),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String else { return }
+                  let tag = json["tag_name"] as? String else {
+                if force { updateStatus = L("Could not check") }
+                return
+            }
             let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
             availableUpdate = latest.compare(Self.version, options: .numeric) == .orderedDescending ? latest : nil
+            if force { updateStatus = L("Up to date") }
         }
     }
 
