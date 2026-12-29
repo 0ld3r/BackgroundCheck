@@ -85,7 +85,7 @@ struct MainView: View {
                         if muted { Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary) }
                     }
                     if item.category != .browserExtension, !item.detail.isEmpty, item.detail != item.path || item.category != .helper {
-                        Text(item.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        Text(item.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
                     if let signer {
                         Text(signer.text).font(.caption2).foregroundStyle(signer.warning ? Color.orange : Color.secondary).lineLimit(1)

@@ -216,6 +216,16 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try item(["Program": "/usr/bin/true", "EnvironmentVariables": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]]).launch, .injected)
         XCTAssertEqual(try item(["ProgramArguments": ["/Applications/A.app/Contents/MacOS/A", "--wake"]]).launch, .customized)
         XCTAssertEqual(try item(["Program": "/usr/bin/true"]).signer, .apple)
+
+        XCTAssertEqual(try item(["Program": "/bin/sh", "StandardInPath": "/tmp/script"]).launch, .command)
+        XCTAssertEqual(try item(["Program": "/usr/bin/tee", "StandardInPath": "/tmp/script"]).launch, .command)
+        XCTAssertEqual(try item(["Program": "/a/App", "EnvironmentVariables": ["NODE_OPTIONS": "--require /tmp/x.js"]]).launch, .injected)
+        let link = temp.appendingPathComponent("updater")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/bin/bash")
+        XCTAssertEqual(try item(["Program": link.path]).launch, .command)
+        let copy = temp.appendingPathComponent("helper")
+        try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: copy.path)
+        XCTAssertEqual(try item(["Program": copy.path]).launch, .command, "an Apple tool outside its place")
     }
 
     func testAReplacedProgramIsAChangeAndCannotVouchForItself() throws {
@@ -232,6 +242,37 @@ final class CoreTests: XCTestCase {
         let changes = Engine.diff(old: old, new: snapshot(.developer(name: "Other", team: "OTHER")), now: Date())
         XCTAssertEqual(changes.map(\.kind), [.changed])
         XCTAssertEqual(Severity.of(try XCTUnwrap(changes.first), knownTeams: ["GOOD"]), .medium)
+    }
+
+    func testSwappingAProgramWhileItIsMissingIsStillNoticed() throws {
+        let program = temp.appendingPathComponent("tool")
+        try Data("#!/bin/sh".utf8).write(to: program)
+        _ = try agent("com.example.tool", program: program.path)
+        let engine = engine()
+        _ = engine.check()
+        // Pretend the first check saw a signed program.
+        var snapshot = try XCTUnwrap(engine.store.loadSnapshot())
+        let id = try XCTUnwrap(snapshot.items.values.first { $0.name == "com.example.tool" }?.id)
+        snapshot.items[id]?.signer = .developer(name: "Good", team: "GOOD")
+        engine.store.save(snapshot)
+
+        try FileManager.default.removeItem(at: program)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+        try Data("#!/bin/sh".utf8).write(to: program)
+        let changes = engine.check().changes
+        XCTAssertEqual(changes.map(\.kind), [.changed])
+        XCTAssertEqual(changes.first?.severity, .high)
+        XCTAssertTrue(engine.check().changes.isEmpty)
+    }
+
+    func testAProgramAppearingBehindALeftoverItemIsNoticed() throws {
+        let program = temp.appendingPathComponent("later")
+        _ = try agent("com.example.leftover", program: program.path)
+        let engine = engine()
+        _ = engine.check()
+        try Data("#!/bin/sh".utf8).write(to: program)
+        XCTAssertEqual(engine.check().changes.map(\.severity), [.high])
     }
 
     func testOlderFilesKeepWorking() throws {

@@ -121,26 +121,56 @@ enum Collectors {
         item.label = (plist["Label"] as? String).map(clean)
         item.detail = clean(program)
         item.program = program
-        if environment.keys.contains(where: { $0.uppercased().hasPrefix("DYLD_") }) {
+        let customized = command.count > 1 || !environment.isEmpty || plist["StandardInPath"] != nil
+        if customized { item.detail = clean(([program] + command.dropFirst()).joined(separator: " ")) }
+        if environment.keys.contains(where: loadsCode) {
             item.launch = .injected
-        } else if runsOthers(program), command.count > 1 {
-            // "/bin/sh" says nothing about what runs, so show the whole command.
+        } else if isInterpreter(program) || (isSystemTool(program) && customized) {
             item.launch = .command
-            item.detail = clean(([program] + command.dropFirst()).joined(separator: " "))
         } else {
-            item.launch = command.count > 1 || !environment.isEmpty ? .customized : .plain
+            item.launch = customized ? .customized : .plain
         }
-        item.signer = item.signedFile.flatMap(Signature.known)
+        if let file = item.signedFile {
+            let signer = Signature.signer(ofFileAt: file)
+            if signer == .apple, !isSystemTool(file), !isInAppleLocation(file) {
+                // Apple's tools don't live here: a copy, possibly renamed to hide what it is.
+                item.launch = .command
+            } else {
+                item.signer = signer
+            }
+        }
     }
 
-    /// True for programs that do whatever their arguments say, which makes their own signature irrelevant:
-    /// interpreters anywhere, and every tool that ships with macOS.
-    static func runsOthers(_ program: String) -> Bool {
-        let path = URL(fileURLWithPath: program).standardizedFileURL.path.lowercased()
-        let name = (path as NSString).lastPathComponent
-        return ["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/libexec/", "/system/"].contains(where: path.hasPrefix)
-            || ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish", "env", "node", "deno", "bun", "java", "php", "lua"].contains(name)
-            || ["python", "ruby", "perl", "tclsh", "wish"].contains(where: name.hasPrefix)
+    /// The path as written and the file it leads to, so a link can't hide either.
+    private static func paths(_ program: String) -> [String] {
+        let url = URL(fileURLWithPath: program)
+        return [url.standardizedFileURL.path, url.resolvingSymlinksInPath().path].map { $0.lowercased() }
+    }
+
+    static func isInterpreter(_ program: String) -> Bool {
+        paths(program).contains { path in
+            let name = (path as NSString).lastPathComponent
+            return ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish", "env", "osascript", "node", "deno", "bun", "java", "php", "lua"].contains(name)
+                || ["python", "ruby", "perl", "tclsh", "wish"].contains(where: name.hasPrefix)
+        }
+    }
+
+    /// Tools that ship with macOS do what their arguments say, whatever those are.
+    static func isSystemTool(_ program: String) -> Bool {
+        paths(program).contains { path in
+            ["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/libexec/", "/system/"].contains(where: path.hasPrefix)
+        }
+    }
+
+    private static func isInAppleLocation(_ program: String) -> Bool {
+        paths(program).allSatisfy { $0.hasPrefix("/applications/") || $0.hasPrefix("/library/apple/") }
+    }
+
+    /// Environment variables that make a program load or run something else.
+    static func loadsCode(_ variable: String) -> Bool {
+        let name = variable.uppercased()
+        return ["DYLD_", "PYTHON", "PERL5", "RUBY"].contains(where: name.hasPrefix)
+            || ["BASH_ENV", "ENV", "ZDOTDIR", "NODE_OPTIONS", "ELECTRON_RUN_AS_NODE", "JAVA_TOOL_OPTIONS"].contains(name)
     }
 
     static func namedItems(_ env: Environment) -> [Item] {
@@ -149,7 +179,7 @@ enum Collectors {
                 let path = directory.appendingPathComponent(name).path
                 var item = Item(category: category, key: name, name: name,
                                 detail: category == .helper ? path : "", path: path)
-                item.signer = Signature.known(path)
+                item.signer = Signature.signer(ofFileAt: path)
                 return item
             }
         }

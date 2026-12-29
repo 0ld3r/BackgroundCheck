@@ -78,8 +78,10 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     /// Path of the program exactly as written, for checks. `detail` is the cleaned text for display.
     public var program: String?
     public var launch: Launch?
-    /// Who had signed the program when it was last checked. Nil when there is nothing to check.
+    /// Who has signed the program. Nil when no single file can be checked.
     public var signer: Signer?
+    /// The last signer seen while the program is missing, so that removing it for a while hides nothing.
+    public var lastSigner: Signer?
 
     public enum Launch: String, Codable, Sendable {
         case plain
@@ -87,7 +89,7 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
         case customized
         /// A shell, an interpreter or a system tool that does what its arguments say.
         case command
-        /// Loads extra code into the program through a DYLD variable.
+        /// Loads extra code into the program through an environment variable.
         case injected
     }
 

@@ -50,6 +50,11 @@ public final class Engine: @unchecked Sendable {
             }
         }
 
+        for (id, item) in next.items where item.signer == .unknown {
+            let before = old?.items[id]
+            next.items[id]?.lastSigner = before?.signer == .unknown ? before?.lastSigner : before?.signer
+        }
+
         guard let old else {
             store.save(next)
             return CheckResult(baselineCreated: true, changes: [], snapshot: next, failures: failures)
@@ -74,12 +79,19 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    /// The startup item is the same but the program behind it is not. Fields missing from an older
+    /// snapshot don't count, and neither does a program that is missing right now.
+    private static func runsSomethingElse(_ before: Item, _ item: Item) -> Bool {
+        if let launch = before.launch, launch != item.launch { return true }
+        guard let was = before.lastSigner ?? before.signer, let now = item.signer, now != .unknown else { return false }
+        return !now.isSame(as: was)
+    }
+
     public static func diff(old: Snapshot, new: Snapshot, now: Date) -> [Change] {
         var changes: [Change] = []
         for (id, item) in new.items where old.categories.contains(item.category) {
             if let before = old.items[id] {
-                let newSigner = before.signer.flatMap { was in item.signer.map { !$0.isSame(as: was) } } ?? false
-                if before.fingerprint != item.fingerprint || newSigner {
+                if before.fingerprint != item.fingerprint || runsSomethingElse(before, item) {
                     changes.append(Change(date: now, kind: .changed, item: item, previous: before.fingerprint))
                 }
             } else {
