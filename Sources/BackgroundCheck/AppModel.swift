@@ -269,6 +269,29 @@ final class AppModel: ObservableObject {
         if let url = URL(string: "https://github.com/\(Self.repository)\(section)") { NSWorkspace.shared.open(url) }
     }
 
+    /// The bug report form with the versions filled in. Nothing is sent until the user submits it.
+    static func bugReport(version: String, system: OperatingSystemVersion) -> URL? {
+        #if arch(arm64)
+        let mac = "Apple silicon"
+        #else
+        let mac = "Intel"
+        #endif
+        var form = URLComponents(string: "https://github.com/\(repository)/issues/new")
+        form?.queryItems = [
+            URLQueryItem(name: "template", value: "bug.yml"),
+            URLQueryItem(name: "version", value: version),
+            URLQueryItem(name: "macos", value: "\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"),
+            URLQueryItem(name: "mac", value: mac),
+        ]
+        return form?.url
+    }
+
+    func reportBug() {
+        if let url = Self.bugReport(version: Self.version, system: ProcessInfo.processInfo.operatingSystemVersion) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     func showLicense() {
         if let file = Bundle.main.url(forResource: "LICENSE", withExtension: "txt") { NSWorkspace.shared.open(file) }
     }

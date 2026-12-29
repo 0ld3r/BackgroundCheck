@@ -146,7 +146,7 @@ Removing a startup item doesn't uninstall the app that created it, and the app m
 
 ## Privacy
 
-Everything it records stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off.
+Everything it records stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off. *Report a bug* in Settings opens a form in your browser with your app and macOS versions filled in. Nothing is sent until you submit it.
 
 ## Build from source
 

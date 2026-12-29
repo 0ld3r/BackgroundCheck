@@ -213,6 +213,7 @@ struct SettingsView: View {
             }
             HStack(spacing: 18) {
                 Button("GitHub") { model.openProjectPage() }
+                Button(L("Report a bug")) { model.reportBug() }
                 Button(L("License")) { model.showLicense() }
                 Button(L("Privacy")) { model.openProjectPage("#privacy") }
             }

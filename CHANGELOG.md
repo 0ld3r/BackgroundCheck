@@ -4,6 +4,8 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+- *Report a bug* in Settings opens the bug report form with your app and macOS versions filled in
+
 ## 1.0.0 (2026-12-29)
 
 First release.
