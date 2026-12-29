@@ -2,14 +2,14 @@
 
 What changed for people who use the app. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.2.0 (2026-12-29)
 
-- Installs a new version when you choose it in the menu. Copies installed with Homebrew are still updated with Homebrew
-- Lists the startup items inside apps that use macOS's newer login item system
 - Tells when an update of a browser extension asks for more permissions or sites
+- Lists the startup items inside apps that use macOS's newer login item system
+- Installs a new version when you choose it in the menu. Copies installed with Homebrew are still updated with Homebrew
 - Safari extensions are listed by name
-- A system tool that never finishes no longer stops the checks
 - A browser that can't be read no longer hides new extensions in the others
+- A system tool that never finishes no longer stops the checks
 - An extension kept in several versions is named after the newest one
 
 ## 1.1.0 (2026-12-29)
