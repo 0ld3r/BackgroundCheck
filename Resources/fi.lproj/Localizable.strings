@@ -14,7 +14,7 @@
 "Check now" = "Tarkista nyt";
 "Checked %@" = "Tarkistettu %@";
 "Checking…" = "Tarkistetaan…";
-"BackgroundCheck may not control Finder. Move the item to the Trash in the Finder window that opened." = "BackgroundCheck ei saa ohjata Finderia. Siirrä kohde roskakoriin avautuneessa Finder-ikkunassa.";
+"Wardflare may not control Finder. Move the item to the Trash in the Finder window that opened." = "Wardflare ei saa ohjata Finderia. Siirrä kohde roskakoriin avautuneessa Finder-ikkunassa.";
 "Could not check: %@" = "Ei voitu tarkistaa: %@";
 "Could not check" = "Tarkistus ei onnistunut";
 "Up to date" = "Ajan tasalla";
@@ -52,7 +52,7 @@
 "Open" = "Avaa";
 "Open at login" = "Avaa kirjautuessa";
 "Play a sound" = "Toista ääni";
-"Quit BackgroundCheck" = "Lopeta BackgroundCheck";
+"Quit Wardflare" = "Lopeta Wardflare";
 "Recent changes" = "Viimeisimmät muutokset";
 "Remove in browser" = "Poista selaimessa";
 "Remove" = "Poista";

@@ -6,12 +6,12 @@
 #   scripts/release.sh --dry-run   same steps without the Developer ID and Apple's notary service
 #
 # Before the first release, save the notary credentials in the keychain:
-#   xcrun notarytool store-credentials backgroundcheck --apple-id <Apple ID> --team-id <team>
+#   xcrun notarytool store-credentials wardflare --apple-id <Apple ID> --team-id <team>
 # It asks for an app-specific password from account.apple.com.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PROFILE="${NOTARY_PROFILE:-backgroundcheck}"
+PROFILE="${NOTARY_PROFILE:-wardflare}"
 TAP="${TAP_DIR:-../homebrew-tap}"
 DRY_RUN=""
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
@@ -19,8 +19,8 @@ DRY_RUN=""
 fail() { echo "error: $*" >&2; exit 1; }
 
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
-APP="build/BackgroundCheck.app"
-DMG="dist/BackgroundCheck-$VERSION.dmg"
+APP="build/Wardflare.app"
+DMG="dist/Wardflare-$VERSION.dmg"
 
 # The version's section in the changelog, without its heading.
 notes() { awk -v heading="## $VERSION " '/^## / { inside = index($0 " ", heading) == 1; next } inside' CHANGELOG.md; }
@@ -92,7 +92,7 @@ if [ -n "$DRY_RUN" ]; then
   exit 0
 fi
 
-CASK="$TAP/Casks/backgroundcheck.rb"
+CASK="$TAP/Casks/wardflare.rb"
 if [ -f "$CASK" ]; then
   sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$CASK"
   echo "Updated $CASK"
@@ -102,6 +102,6 @@ cat <<NEXT
 
 To publish:
   git tag v$VERSION && git push origin v$VERSION
-  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "BackgroundCheck $VERSION" --notes-file dist/notes.md
-  git -C "$TAP" commit -am "backgroundcheck $VERSION" && git -C "$TAP" push
+  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "Wardflare $VERSION" --notes-file dist/notes.md
+  git -C "$TAP" commit -am "wardflare $VERSION" && git -C "$TAP" push
 NEXT

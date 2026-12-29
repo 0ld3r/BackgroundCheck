@@ -1,7 +1,7 @@
 import AppKit
 import ServiceManagement
 import UserNotifications
-import BackgroundCheckCore
+import WardflareCore
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -31,7 +31,7 @@ final class AppModel: ObservableObject {
     private var pending: DispatchWorkItem?
     private var checkAgain = false
 
-    static let repository = "0ld3r/BackgroundCheck"
+    static let repository = "0ld3r/Wardflare"
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
 
     func sections(_ filter: (Item) -> Bool) -> [(String, [Item])] {
         let grouped = Dictionary(grouping: items.filter(filter)) { $0.section.isEmpty ? L($0.category.title) : $0.section }
-        let order = BackgroundCheckCore.Category.allCases.map { L($0.title) }
+        let order = WardflareCore.Category.allCases.map { L($0.title) }
         return grouped.map { ($0.key, $0.value.sorted { $0.name.lowercased() < $1.name.lowercased() }) }
             .sorted { (order.firstIndex(of: $0.0) ?? 99, $0.0) < (order.firstIndex(of: $1.0) ?? 99, $1.0) }
     }
@@ -213,7 +213,7 @@ final class AppModel: ObservableObject {
             case .notAllowed: say(L("This item cannot be removed from here."))
             case .symbolicLink: say(L("This item is a link. Remove it in Finder."))
             case .finderNotAllowed:
-                say(L("BackgroundCheck may not control Finder. Move the item to the Trash in the Finder window that opened."))
+                say(L("Wardflare may not control Finder. Move the item to the Trash in the Finder window that opened."))
                 reveal(item)
             case .failed(let text): say(L("Could not remove the item.") + " " + text)
             }

@@ -11,7 +11,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 
 First release.
 
-BackgroundCheck sits in the menu bar and tells you when something starts running by itself on your Mac, when a browser gets a new extension, or when a security setting changes.
+Wardflare sits in the menu bar and tells you when something starts running by itself on your Mac, when a browser gets a new extension, or when a security setting changes.
 
 - Watches launch agents and daemons, helpers, login plug-ins, system extensions, configuration profiles, shell startup files, cron, SSH keys and the hosts file
 - Lists the extensions of Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox and Safari

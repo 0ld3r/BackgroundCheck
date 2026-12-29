@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 import UserNotifications
-import BackgroundCheckCore
+import WardflareCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let controller = NSHostingController(rootView: MainView(model: model, tab: tab, reviewing: reviewing))
         if window == nil {
             let created = NSWindow(contentViewController: controller)
-            created.title = "BackgroundCheck"
+            created.title = "Wardflare"
             created.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             created.isReleasedWhenClosed = false
             created.setContentSize(NSSize(width: 540, height: 720))
@@ -71,7 +71,7 @@ struct MenuIcon: View {
 }
 
 @main
-struct BackgroundCheckApp: App {
+struct WardflareApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     init() { CommandLineMode.runIfRequested() }

@@ -1,5 +1,5 @@
 import XCTest
-@testable import BackgroundCheck
+@testable import Wardflare
 
 @MainActor
 final class TrialRunTests: XCTestCase {
@@ -7,8 +7,8 @@ final class TrialRunTests: XCTestCase {
     func testATrialRunLeavesTheLoginItemAlone() {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        setenv("BACKGROUNDCHECK_HOME", folder.path, 1)
-        defer { unsetenv("BACKGROUNDCHECK_HOME") }
+        setenv("WARDFLARE_HOME", folder.path, 1)
+        defer { unsetenv("WARDFLARE_HOME") }
         var asked = false
         let model = AppModel(loginItemEnabled: { asked = true; return true })
         XCTAssertFalse(asked)

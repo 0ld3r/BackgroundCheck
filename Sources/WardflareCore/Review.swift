@@ -24,7 +24,7 @@ public struct ReviewQueue: Equatable, Sendable {
 }
 
 extension Note {
-    /// What the user can decide about. The other notes are about BackgroundCheck itself.
+    /// What the user can decide about. The other notes are about Wardflare itself.
     public var item: Item? {
         switch self {
         case .setting(let item): return item

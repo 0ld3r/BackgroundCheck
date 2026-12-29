@@ -1,12 +1,12 @@
 import XCTest
-@testable import BackgroundCheckCore
+@testable import WardflareCore
 
 final class CoreTests: XCTestCase {
     var temp: URL!
     var env: Environment!
 
     override func setUpWithError() throws {
-        temp = FileManager.default.temporaryDirectory.appendingPathComponent("backgroundcheck-" + UUID().uuidString).resolvingSymlinksInPath()
+        temp = FileManager.default.temporaryDirectory.appendingPathComponent("wardflare-" + UUID().uuidString).resolvingSymlinksInPath()
         env = Environment(home: temp.appendingPathComponent("home"), root: temp.appendingPathComponent("root"), runCommands: false)
         for directory in env.watchedDirectories {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -101,7 +101,7 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "d", name: "x", path: agents + "/sub/x.plist")))
         XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "e", name: "x", path: agents + "/.hidden")))
         XCTAssertTrue(rejected(Item(category: .hosts, key: "f", name: "hosts", path: url.path)))
-        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "g", name: "io.github.0ld3r.backgroundcheck.helper", path: url.path)))
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "g", name: "io.github.0ld3r.wardflare.helper", path: url.path)))
     }
 
     func testFinderErrorsAreToldApart() {
@@ -112,7 +112,7 @@ final class CoreTests: XCTestCase {
 
     func testRemovingALinkLeavesItsTargetAlone() throws {
         // Moves a file to the real Trash, so it only runs when asked for.
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["BACKGROUNDCHECK_TRASH_TESTS"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WARDFLARE_TRASH_TESTS"] == "1")
         let target = temp.appendingPathComponent("target.txt")
         try Data("keep".utf8).write(to: target)
         let link = env.home.appendingPathComponent("Library/LaunchAgents/com.example.link.plist")
@@ -242,7 +242,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testSeverityFollowsWhoSignedTheProgram() {
-        func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: BackgroundCheckCore.Category = .launchAgentUser,
+        func startup(_ signer: Signer?, _ kind: Change.Kind = .added, _ category: WardflareCore.Category = .launchAgentUser,
                      launch: Item.Launch = .plain, program: String = "/a") -> Severity {
             var item = Item(category: category, key: "k", name: "n")
             (item.signer, item.launch, item.program) = (signer, launch, program)

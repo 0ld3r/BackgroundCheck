@@ -30,7 +30,7 @@ jobs:
       - run: swift test
       - run: ./scripts/build-app.sh
       - run: ./scripts/smoke-test.sh
-      - run: build/BackgroundCheck.app/Contents/MacOS/BackgroundCheck --render screenshots --lang en
+      - run: build/Wardflare.app/Contents/MacOS/Wardflare --render screenshots --lang en
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots-${{ matrix.runner }}

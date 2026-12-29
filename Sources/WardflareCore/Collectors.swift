@@ -13,10 +13,10 @@ public struct Environment: Sendable {
         self.runCommands = runCommands
     }
 
-    /// `BACKGROUNDCHECK_SCAN_ROOT` points the file-based checks at a folder with `home` and `root` inside,
+    /// `WARDFLARE_SCAN_ROOT` points the file-based checks at a folder with `home` and `root` inside,
     /// so a trial run can add and remove startup items without touching the real ones.
     public static var live: Environment {
-        if let trial = ProcessInfo.processInfo.environment["BACKGROUNDCHECK_SCAN_ROOT"], !trial.isEmpty {
+        if let trial = ProcessInfo.processInfo.environment["WARDFLARE_SCAN_ROOT"], !trial.isEmpty {
             let base = URL(fileURLWithPath: trial).resolvingSymlinksInPath()
             return Environment(home: base.appendingPathComponent("home"), root: base.appendingPathComponent("root"), runCommands: true)
         }

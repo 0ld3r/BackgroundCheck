@@ -1,5 +1,5 @@
 import XCTest
-@testable import BackgroundCheck
+@testable import Wardflare
 
 @MainActor
 final class BugReportTests: XCTestCase {
@@ -7,7 +7,7 @@ final class BugReportTests: XCTestCase {
     func testTheFormIsFilledWithVersionsOnly() throws {
         let system = OperatingSystemVersion(majorVersion: 26, minorVersion: 7, patchVersion: 3)
         let url = try XCTUnwrap(AppModel.bugReport(version: "1.1.0", system: system))
-        XCTAssertTrue(url.absoluteString.hasPrefix("https://github.com/0ld3r/BackgroundCheck/issues/new?"))
+        XCTAssertTrue(url.absoluteString.hasPrefix("https://github.com/0ld3r/Wardflare/issues/new?"))
         let fields = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         XCTAssertEqual(fields.map(\.name), ["template", "version", "macos", "mac"])
         XCTAssertEqual(fields.prefix(3).map(\.value), ["bug.yml", "1.1.0", "26.7.3"])

@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleIdentifier</key><string>io.github.0ld3r.BackgroundCheck</string>
-	<key>CFBundleName</key><string>BackgroundCheck</string>
-	<key>CFBundleDisplayName</key><string>BackgroundCheck</string>
-	<key>CFBundleExecutable</key><string>BackgroundCheck</string>
+	<key>CFBundleIdentifier</key><string>io.github.0ld3r.Wardflare</string>
+	<key>CFBundleName</key><string>Wardflare</string>
+	<key>CFBundleDisplayName</key><string>Wardflare</string>
+	<key>CFBundleExecutable</key><string>Wardflare</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>1.0.0</string>
@@ -15,7 +15,7 @@
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-	<key>NSAppleEventsUsageDescription</key><string>BackgroundCheck asks Finder to move the startup item you chose to the Trash. It uses this for nothing else.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Wardflare asks Finder to move the startup item you chose to the Trash. It uses this for nothing else.</string>
 	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 0ld3r</string>
 </dict>
 </plist>

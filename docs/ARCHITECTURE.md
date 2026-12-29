@@ -1,10 +1,10 @@
-# How BackgroundCheck works
+# How Wardflare works
 
-BackgroundCheck compares what is on the Mac now with what was there at the last check, and tells you about the difference. It is a Swift package without dependencies or an Xcode project.
+Wardflare compares what is on the Mac now with what was there at the last check, and tells you about the difference. It is a Swift package without dependencies or an Xcode project.
 
 ## The two halves
 
-`Sources/BackgroundCheckCore` finds things, compares them and removes them. It has no interface and almost all of the tests.
+`Sources/WardflareCore` finds things, compares them and removes them. It has no interface and almost all of the tests.
 
 | File | What it does |
 |---|---|
@@ -16,7 +16,7 @@ BackgroundCheck compares what is on the Mac now with what was there at the last 
 | `Removal.swift` | Checks that an item may be removed, and moves it to the Trash |
 | `Store.swift` | Reads and writes the files on disk |
 
-`Sources/BackgroundCheck` is the SwiftUI app: the menu, the window, notifications and the daily version check. `AppModel.swift` connects it to the core. The icon and the README screenshots are drawn by the app itself, from made-up data in `Demo.swift`.
+`Sources/Wardflare` is the SwiftUI app: the menu, the window, notifications and the daily version check. `AppModel.swift` connects it to the core. The icon and the README screenshots are drawn by the app itself, from made-up data in `Demo.swift`.
 
 ## A check
 
@@ -45,7 +45,7 @@ The signers a rating trusts come from the previous snapshot, not from the files 
 
 ## Files on disk
 
-Everything is in `~/Library/Application Support/BackgroundCheck`.
+Everything is in `~/Library/Application Support/Wardflare`.
 
 | File | Contents |
 |---|---|

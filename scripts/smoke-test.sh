@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="$PWD/build/BackgroundCheck.app/Contents/MacOS/BackgroundCheck"
+APP="$PWD/build/Wardflare.app/Contents/MacOS/Wardflare"
 TRIAL=$(mktemp -d)
 trap 'rm -rf "$TRIAL"' EXIT
-export BACKGROUNDCHECK_HOME="$TRIAL/data" BACKGROUNDCHECK_SCAN_ROOT="$TRIAL/scan"
+export WARDFLARE_HOME="$TRIAL/data" WARDFLARE_SCAN_ROOT="$TRIAL/scan"
 AGENTS="$TRIAL/scan/home/Library/LaunchAgents"
 mkdir -p "$AGENTS" "$TRIAL/scan/root/Library"
 
@@ -24,6 +24,6 @@ item com.example.shell /bin/sh
 grep -q '"severity":2' "$TRIAL/data/changes.jsonl" || fail "a shell did not rate high"
 
 "$APP" --smoke | grep -q "lastCheck=true" || fail "the app did not start and check"
-[ -s build/BackgroundCheck.app/Contents/Resources/LICENSE.txt ] || fail "the license is missing"
-codesign --verify --strict --deep build/BackgroundCheck.app || fail "signature"
+[ -s build/Wardflare.app/Contents/Resources/LICENSE.txt ] || fail "the license is missing"
+codesign --verify --strict --deep build/Wardflare.app || fail "signature"
 echo "Smoke test passed on macOS $(sw_vers -productVersion), $(uname -m)"

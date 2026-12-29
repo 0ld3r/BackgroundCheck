@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything BackgroundCheck keeps lives in one folder: the snapshot, the change log and preferences.
+/// Everything Wardflare keeps lives in one folder: the snapshot, the change log and preferences.
 public final class Store: @unchecked Sendable {
     public let directory: URL
     private let encoder: JSONEncoder = {
@@ -17,18 +17,18 @@ public final class Store: @unchecked Sendable {
 
     /// True when the app's own files or the folders it checks have been pointed somewhere else.
     public static var isTrial: Bool {
-        ["BACKGROUNDCHECK_HOME", "BACKGROUNDCHECK_SCAN_ROOT"].contains { !(ProcessInfo.processInfo.environment[$0] ?? "").isEmpty }
+        ["WARDFLARE_HOME", "WARDFLARE_SCAN_ROOT"].contains { !(ProcessInfo.processInfo.environment[$0] ?? "").isEmpty }
     }
 
-    /// `BACKGROUNDCHECK_HOME` overrides the folder, which is how tests and trial runs stay out of real data.
+    /// `WARDFLARE_HOME` overrides the folder, which is how tests and trial runs stay out of real data.
     public init(directory: URL? = nil) {
         if let directory {
             self.directory = directory
-        } else if let override = ProcessInfo.processInfo.environment["BACKGROUNDCHECK_HOME"], !override.isEmpty {
+        } else if let override = ProcessInfo.processInfo.environment["WARDFLARE_HOME"], !override.isEmpty {
             self.directory = URL(fileURLWithPath: override)
         } else {
             self.directory = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/BackgroundCheck")
+                .appendingPathComponent("Library/Application Support/Wardflare")
         }
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
     }

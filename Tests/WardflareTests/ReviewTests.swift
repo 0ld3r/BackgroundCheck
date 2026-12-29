@@ -1,8 +1,8 @@
 import AppKit
-import BackgroundCheckCore
+import WardflareCore
 import SwiftUI
 import XCTest
-@testable import BackgroundCheck
+@testable import Wardflare
 
 /// Clicks through the real view in a window outside the screen.
 @MainActor

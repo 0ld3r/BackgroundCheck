@@ -1,5 +1,5 @@
 import Foundation
-import BackgroundCheckCore
+import WardflareCore
 
 /// Made-up data for screenshots and for trying the interface without touching a real Mac's state.
 enum Demo {
@@ -10,7 +10,7 @@ enum Demo {
             item.signer = signer
             snapshot.items[item.id] = item
         }
-        func agent(_ category: BackgroundCheckCore.Category, _ name: String, _ program: String, _ signer: Signer) -> Item {
+        func agent(_ category: WardflareCore.Category, _ name: String, _ program: String, _ signer: Signer) -> Item {
             var item = Item(category: category, key: name, name: name, detail: program,
                             path: "/Library/LaunchAgents/\(name).plist", fingerprint: "a", label: name)
             item.program = program
@@ -52,7 +52,7 @@ enum Demo {
         add(Item(category: .profile, key: "mdm", name: "Device management (MDM)", detail: "no", fingerprint: "no"))
         add(Item(category: .shellFile, key: ".zshrc", name: ".zshrc", path: "/Users/sam/.zshrc", fingerprint: "a"))
         add(Item(category: .hosts, key: "hosts", name: "/etc/hosts", path: "/etc/hosts", fingerprint: "a"))
-        snapshot.categories = Set(BackgroundCheckCore.Category.allCases)
+        snapshot.categories = Set(WardflareCore.Category.allCases)
 
         let now = Date()
         let screen = snapshot.items.values.first { $0.name == "Screen Sharing" }!

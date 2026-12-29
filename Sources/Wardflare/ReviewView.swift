@@ -1,5 +1,5 @@
 import AppKit
-import BackgroundCheckCore
+import WardflareCore
 import SwiftUI
 
 /// What is waiting, most severe first. The same list in the menu and at the top of the window.
@@ -142,7 +142,7 @@ struct ReviewView: View {
 }
 
 /// What this kind of item can do. English text, also the localization key.
-func explanation(_ category: BackgroundCheckCore.Category) -> String {
+func explanation(_ category: WardflareCore.Category) -> String {
     switch category {
     case .launchAgentUser, .launchAgentSystem: return "Starts by itself when you log in."
     case .launchDaemon: return "Starts with the Mac, before anyone logs in, usually with administrator rights."

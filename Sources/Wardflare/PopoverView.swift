@@ -1,5 +1,5 @@
 import SwiftUI
-import BackgroundCheckCore
+import WardflareCore
 
 struct PopoverView: View {
     @ObservedObject var model: AppModel
@@ -40,7 +40,7 @@ struct PopoverView: View {
                 Button { openWindow(.settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Settings"))
                 Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Quit BackgroundCheck"))
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Quit Wardflare"))
             }
         }
         .padding(16)

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/icon.png" width="128" alt="BackgroundCheck icon">
+<img src="docs/icon.png" width="128" alt="Wardflare icon">
 
-# BackgroundCheck
+# Wardflare
 
 **Know when something starts running by itself on your Mac.**
 
@@ -16,7 +16,7 @@
 
 </div>
 
-BackgroundCheck sits in the menu bar and tells you when an app installs something that starts by itself, when a browser gets a new extension, or when a security setting changes. If you don't want a startup item, you can move it to the Trash from the list.
+Wardflare sits in the menu bar and tells you when an app installs something that starts by itself, when a browser gets a new extension, or when a security setting changes. If you don't want a startup item, you can move it to the Trash from the list.
 
 > [!NOTE]
 > This is not an antivirus. It doesn't scan files, block anything or decide what is malicious. It shows what is there and what changed, and the judgement is yours.
@@ -32,31 +32,31 @@ BackgroundCheck sits in the menu bar and tells you when an app installs somethin
 
 ## Install
 
-**[Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest)**, open it and drag BackgroundCheck to Applications. It is signed with a Developer ID and notarized by Apple.
+**[Download the latest version](https://github.com/0ld3r/Wardflare/releases/latest)**, open it and drag Wardflare to Applications. It is signed with a Developer ID and notarized by Apple.
 
 Or with [Homebrew](https://brew.sh):
 
 ```sh
-brew install --cask 0ld3r/tap/backgroundcheck
+brew install --cask 0ld3r/tap/wardflare
 ```
 
 Requires macOS 13 or later. Tested on macOS 15, 26 and 27. The same download works on Apple silicon and Intel.
 
 ## Update
 
-BackgroundCheck looks for a new version once a day and shows it in the menu. It doesn't replace itself. Your settings and history are kept.
+Wardflare looks for a new version once a day and shows it in the menu. It doesn't replace itself. Your settings and history are kept.
 
 **Downloaded from GitHub**
 
-1. Quit BackgroundCheck with the power button in its menu.
-2. [Download the latest version](https://github.com/0ld3r/BackgroundCheck/releases/latest) and drag it to Applications.
+1. Quit Wardflare with the power button in its menu.
+2. [Download the latest version](https://github.com/0ld3r/Wardflare/releases/latest) and drag it to Applications.
 3. Choose **Replace** and open the app again.
 
 **Installed with Homebrew**
 
 ```sh
 brew update
-brew upgrade --cask 0ld3r/tap/backgroundcheck
+brew upgrade --cask 0ld3r/tap/wardflare
 ```
 
 ## Uninstall
@@ -64,21 +64,21 @@ brew upgrade --cask 0ld3r/tap/backgroundcheck
 **Downloaded from GitHub**
 
 1. In Settings, turn off **Open at login**.
-2. Quit BackgroundCheck with the power button in its menu.
-3. Drag BackgroundCheck from Applications to the Trash.
+2. Quit Wardflare with the power button in its menu.
+3. Drag Wardflare from Applications to the Trash.
 
 To remove your settings and history too, choose **Go → Go to Folder** in Finder and delete these:
 
 ```
-~/Library/Application Support/BackgroundCheck
-~/Library/Caches/io.github.0ld3r.BackgroundCheck
-~/Library/HTTPStorages/io.github.0ld3r.BackgroundCheck
+~/Library/Application Support/Wardflare
+~/Library/Caches/io.github.0ld3r.Wardflare
+~/Library/HTTPStorages/io.github.0ld3r.Wardflare
 ```
 
 **Installed with Homebrew**
 
 ```sh
-brew uninstall --cask backgroundcheck
+brew uninstall --cask wardflare
 ```
 
 Add `--zap` to remove your settings and history too.
@@ -138,7 +138,7 @@ Whatever is new or needs attention is listed at the top of the window and in the
 
 **Startup items** go to the Trash, so you can put them back. A launch agent is also stopped. A daemon keeps running until the next restart.
 
-For items outside your home folder, Finder does the move. macOS asks once whether BackgroundCheck may control Finder, and Finder asks for your password. BackgroundCheck never sees the password and has no helper running as root.
+For items outside your home folder, Finder does the move. macOS asks once whether Wardflare may control Finder, and Finder asks for your password. Wardflare never sees the password and has no helper running as root.
 
 **Browser extensions** are removed in the browser. In Chrome and its relatives the button opens the extension's page in the right profile. In Firefox and Safari it opens the browser.
 
@@ -146,17 +146,17 @@ Removing a startup item doesn't uninstall the app that created it, and the app m
 
 ## Privacy
 
-Everything it records stays in `~/Library/Application Support/BackgroundCheck`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off. *Report a bug* in Settings opens a form in your browser with your app and macOS versions filled in. Nothing is sent until you submit it.
+Everything it records stays in `~/Library/Application Support/Wardflare`. There are no accounts, analytics or crash reports. The app makes one kind of network request: once a day it asks GitHub for the latest version number, and you can turn that off. *Report a bug* in Settings opens a form in your browser with your app and macOS versions filled in. Nothing is sent until you submit it.
 
 ## Build from source
 
 You need Xcode 15 or later.
 
 ```sh
-git clone https://github.com/0ld3r/BackgroundCheck.git
-cd BackgroundCheck
+git clone https://github.com/0ld3r/Wardflare.git
+cd Wardflare
 ./scripts/build-app.sh
-open build/BackgroundCheck.app
+open build/Wardflare.app
 ```
 
 [How it works](docs/ARCHITECTURE.md) describes the code and the security decisions behind it.
@@ -167,13 +167,13 @@ Found a bug or missing your language? [CONTRIBUTING.md](CONTRIBUTING.md) tells h
 
 ## Support
 
-BackgroundCheck is free, with every feature included. If it is useful to you, you can sponsor its development.
+Wardflare is free, with every feature included. If it is useful to you, you can sponsor its development.
 
 <a href="https://github.com/sponsors/0ld3r"><img src="docs/icons/sponsor.svg" width="150" alt="Sponsor 0ld3r on GitHub"></a>
 
 ## See also
 
-[KnockKnock and BlockBlock](https://objective-see.org/tools.html) by Objective-See cover similar ground in more depth. BlockBlock can stop an item before it is installed, which BackgroundCheck can't.
+[KnockKnock and BlockBlock](https://objective-see.org/tools.html) by Objective-See cover similar ground in more depth. BlockBlock can stop an item before it is installed, which Wardflare can't.
 
 ## License
 

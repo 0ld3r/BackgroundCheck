@@ -1,5 +1,5 @@
 import SwiftUI
-import BackgroundCheckCore
+import WardflareCore
 
 struct MainView: View {
     enum Tab: String, CaseIterable {
@@ -203,7 +203,7 @@ struct SettingsView: View {
         VStack(spacing: 12) {
             AppIcon().frame(width: 1024, height: 1024).scaleEffect(84 / 1024).frame(width: 68, height: 68)
             VStack(spacing: 2) {
-                Text("BackgroundCheck").font(.title3.weight(.semibold))
+                Text("Wardflare").font(.title3.weight(.semibold))
                 Text(L("Version %@", AppModel.version)).font(.callout).foregroundStyle(.secondary)
             }
             if let version = model.availableUpdate {

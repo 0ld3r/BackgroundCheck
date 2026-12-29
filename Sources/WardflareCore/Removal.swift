@@ -7,7 +7,7 @@ public enum RemovalError: Error, Equatable {
 public enum Removal {
     /// Checks that an item may be moved to the Trash and returns its URL.
     /// The path comes from our own snapshot, but it is validated anyway: only a plain name directly
-    /// inside one of the startup directories qualifies, and BackgroundCheck's own files do not.
+    /// inside one of the startup directories qualifies, and Wardflare's own files do not.
     public static func validate(_ item: Item, environment: Environment = .live) -> Result<URL, RemovalError> {
         guard item.category.removable, let path = item.path else { return .failure(.notAllowed) }
         let url = URL(fileURLWithPath: path)
@@ -23,13 +23,13 @@ public enum Removal {
     }
 
     public static func isOwn(_ item: Item) -> Bool {
-        item.name.lowercased().contains("io.github.0ld3r.backgroundcheck") || (item.label ?? "").lowercased().contains("io.github.0ld3r.backgroundcheck")
+        item.name.lowercased().contains("io.github.0ld3r.wardflare") || (item.label ?? "").lowercased().contains("io.github.0ld3r.wardflare")
     }
 
     /// Moves a startup item to the Trash, where it can be put back.
     /// A user-level launch agent is stopped at once; a daemon keeps running until the next restart.
     /// In system directories Finder does the move and asks for the administrator password itself:
-    /// BackgroundCheck never sees a password and never runs anything as root.
+    /// Wardflare never sees a password and never runs anything as root.
     public static func remove(_ item: Item, environment: Environment = .live) -> RemovalError? {
         let url: URL
         switch validate(item, environment: environment) {

@@ -1,5 +1,5 @@
 import SwiftUI
-import BackgroundCheckCore
+import WardflareCore
 
 struct PillButtonStyle: ButtonStyle {
     var prominent = false

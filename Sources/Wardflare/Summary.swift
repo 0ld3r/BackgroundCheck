@@ -1,4 +1,4 @@
-import BackgroundCheckCore
+import WardflareCore
 import SwiftUI
 
 /// The state in one line, shown in the menu and at the top of the window.

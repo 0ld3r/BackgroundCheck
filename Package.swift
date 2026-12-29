@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "BackgroundCheck",
+    name: "Wardflare",
     platforms: [.macOS(.v13)],
     targets: [
-        .target(name: "BackgroundCheckCore"),
-        .executableTarget(name: "BackgroundCheck", dependencies: ["BackgroundCheckCore"]),
-        .testTarget(name: "BackgroundCheckTests", dependencies: ["BackgroundCheck", "BackgroundCheckCore"]),
-        .testTarget(name: "BackgroundCheckCoreTests", dependencies: ["BackgroundCheckCore"]),
+        .target(name: "WardflareCore"),
+        .executableTarget(name: "Wardflare", dependencies: ["WardflareCore"]),
+        .testTarget(name: "WardflareTests", dependencies: ["Wardflare", "WardflareCore"]),
+        .testTarget(name: "WardflareCoreTests", dependencies: ["WardflareCore"]),
     ]
 )
