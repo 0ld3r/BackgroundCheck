@@ -2,7 +2,7 @@
 
 What changed for people who use the app. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.0 (2026-12-29)
 
 - *Report a bug* in Settings opens the bug report form with your app and macOS versions filled in
 - New logo: four tiles in the shield instead of a puzzle piece
