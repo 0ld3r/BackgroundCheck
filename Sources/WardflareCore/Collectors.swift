@@ -322,7 +322,7 @@ enum Collectors {
 
     /// Name from the newest version's manifest. `__MSG_key__` is looked up in the default locale.
     static func chromiumExtensionName(_ directory: URL) -> String? {
-        guard let version = (try? visibleNames(in: directory))?.last else { return nil }
+        guard let version = (try? visibleNames(in: directory))?.max(by: isOlderVersion) else { return nil }
         let base = directory.appendingPathComponent(version)
         guard let manifest = json(base.appendingPathComponent("manifest.json")),
               var name = manifest["name"] as? String else { return nil }
@@ -334,6 +334,16 @@ enum Collectors {
             name = match?["message"] as? String ?? ""
         }
         return name.isEmpty ? nil : String(name.prefix(80))
+    }
+
+    /// Version folders are named like `10.2.1_0`. The number after the line tells apart installs of the same version.
+    static func isOlderVersion(_ a: String, _ b: String) -> Bool {
+        func numbers(_ name: String) -> [[Int]] {
+            name.split(separator: "_").map { part in part.split(separator: ".").map { Int($0) ?? 0 } }
+        }
+        let (a, b) = (numbers(a), numbers(b))
+        for (left, right) in zip(a, b) where left != right { return left.lexicographicallyPrecedes(right) }
+        return a.count < b.count
     }
 
     static func json(_ url: URL) -> [String: Any]? {

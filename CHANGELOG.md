@@ -5,6 +5,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 ## Unreleased
 
 - A system tool that never finishes no longer stops the checks
+- An extension kept in several versions is named after the newest one
 
 ## 1.1.0 (2026-12-29)
 

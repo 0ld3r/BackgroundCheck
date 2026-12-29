@@ -541,4 +541,16 @@ final class CoreTests: XCTestCase {
         }
         XCTAssertEqual(try Shell.run("/bin/echo", ["still here"], timeout: 3).output, "still here\n")
     }
+
+    func testDetailsComeFromTheNewestVersionOfAnExtension() throws {
+        for versions in [["9.0_0", "10.0_0"], ["1.0_0", "1.0.1_0"], ["2.0_9", "2.0_10"]] {
+            let folder = temp.appendingPathComponent(UUID().uuidString)
+            for version in versions {
+                let base = folder.appendingPathComponent(version)
+                try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+                try JSONSerialization.data(withJSONObject: ["name": version]).write(to: base.appendingPathComponent("manifest.json"))
+            }
+            XCTAssertEqual(Collectors.chromiumExtensionName(folder), versions[1])
+        }
+    }
 }
