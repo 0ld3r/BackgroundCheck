@@ -1,0 +1,225 @@
+import SwiftUI
+import BackgroundCheckCore
+
+struct MainView: View {
+    enum Tab: String, CaseIterable {
+        case startup, extensions, security, history, settings
+        var title: String {
+            switch self {
+            case .startup: return "Startup"
+            case .extensions: return "Extensions"
+            case .security: return "Security"
+            case .history: return "History"
+            case .settings: return "Settings"
+            }
+        }
+    }
+
+    @ObservedObject var model: AppModel
+    @State var tab: Tab = .startup
+    @State private var removing: Item?
+    @State private var resetting = false
+    /// Off when rendering screenshots: the renderer does not draw scroll view content.
+    var scrolls = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Choice(options: Tab.allCases.map { ($0, L($0.title)) }, selection: $tab)
+            if let message = model.message {
+                Text(message).font(.callout).foregroundStyle(.orange)
+            }
+            if scrolls {
+                ScrollView { content.padding(.bottom, 10) }
+            } else {
+                content
+            }
+        }
+        .padding(18)
+        .frame(width: 540)
+        .frame(minHeight: scrolls ? 460 : nil, alignment: .top)
+        .alert(L("Move to Trash?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(L("Move to Trash"), role: .destructive) { if let item = removing { model.remove(item) } }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(removing?.path ?? "")
+        }
+        .alert(L("Reset the baseline?"), isPresented: $resetting) {
+            Button(L("Reset"), role: .destructive) { model.resetBaseline() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("History is cleared and the current state becomes the new starting point."))
+        }
+    }
+
+    @ViewBuilder var content: some View {
+        switch tab {
+        case .startup: itemList(model.sections { $0.category.group == .startup }, empty: L("No startup items found"))
+        case .extensions: itemList(model.sections { $0.category == .browserExtension }, empty: L("No browser extensions found"))
+        case .security: security
+        case .history: history
+        case .settings: SettingsView(model: model, resetting: $resetting)
+        }
+    }
+
+    func itemList(_ sections: [(String, [Item])], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if sections.isEmpty { Text(empty).font(.callout).foregroundStyle(.secondary) }
+            ForEach(sections, id: \.0) { title, items in
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title)
+                    ForEach(items) { item in row(item) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func row(_ item: Item) -> some View {
+        let signer = signerText(item.signedFile.flatMap { model.signers[$0] })
+        let muted = model.preferences.muted.contains(item.id)
+        return Card {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
+                        if muted { Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary) }
+                    }
+                    if item.category != .browserExtension, !item.detail.isEmpty, item.detail != item.path || item.category != .helper {
+                        Text(item.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    }
+                    if let signer {
+                        Text(signer.text).font(.caption2).foregroundStyle(signer.warning ? Color.orange : Color.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if item.category.removable, !Removal.isOwn(item) {
+                    Button(L("Remove")) { removing = item }.buttonStyle(SmallPillButtonStyle())
+                } else if Removal.openCommands(for: item) != nil {
+                    Button(L("Remove in browser")) { model.openInBrowser(item) }.buttonStyle(SmallPillButtonStyle())
+                }
+            }
+        }
+        .contextMenu {
+            if item.path != nil { Button(L("Show in Finder")) { model.reveal(item) } }
+            Button(muted ? L("Notify about this item") : L("Do not notify about this item")) { model.toggleMute(item) }
+        }
+    }
+
+    var security: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("Security settings"))
+                ForEach(model.settings) { item in
+                    Card {
+                        HStack(spacing: 10) {
+                            Circle().fill(SecuritySettings.isAsExpected(item) ? Color.green : Color.orange).frame(width: 8, height: 8)
+                            Text(L(item.name)).font(.callout)
+                            Spacer()
+                            Text(L(item.detail)).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            itemList(model.sections { $0.category.group == .profiles || $0.category.group == .files }, empty: "")
+        }
+    }
+
+    var history: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if model.changes.isEmpty { Text(L("No changes yet")).font(.callout).foregroundStyle(.secondary) }
+            ForEach(model.changes.prefix(150)) { change in
+                Card {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: change.kind.symbol).foregroundStyle(change.kind.color)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(displayName(change.item)).font(.callout).lineLimit(1).truncationMode(.middle)
+                            Text(displaySection(change.item)).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Text(Format.full(change.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var model: AppModel
+    @Binding var resetting: Bool
+
+    func toggle(_ title: String, _ value: Binding<Bool>) -> some View {
+        Card { Toggle(isOn: value) { Text(title).font(.callout) }.toggleStyle(SwitchStyle()) }
+    }
+
+    func preference<T>(_ path: WritableKeyPath<Preferences, T>) -> Binding<T> {
+        Binding(get: { model.preferences[keyPath: path] }, set: { value in model.update { $0[keyPath: path] = value } })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("General"))
+                toggle(L("Open at login"), Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                Card {
+                    HStack {
+                        Text(L("Check every")).font(.callout)
+                        Spacer()
+                        Choice(options: [(15, L("15 min")), (60, L("Hour")), (360, L("6 hours"))],
+                               selection: Binding(get: { model.preferences.intervalMinutes },
+                                                  set: { value in model.update { $0.intervalMinutes = value }; model.reschedule() }))
+                    }
+                }
+                Card {
+                    HStack {
+                        Text(L("Language")).font(.callout)
+                        Spacer()
+                        Choice(options: Language.available.map { ($0.0, $0.0 == "system" ? L("System") : $0.1) },
+                               selection: preference(\.language))
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("Notifications"))
+                toggle(L("Notify about changes"), preference(\.notify))
+                toggle(L("Play a sound"), preference(\.sound))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("What to watch"))
+                ForEach(WatchGroup.allCases, id: \.self) { group in
+                    toggle(L(group.title), Binding(
+                        get: { model.preferences.groups.contains(group) },
+                        set: { on in model.update { if on { $0.groups.insert(group) } else { $0.groups.remove(group) } } }))
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("Updates"))
+                toggle(L("Check for updates"), preference(\.checkForUpdates))
+                Card {
+                    HStack {
+                        Text("BackgroundCheck \(AppModel.version)").font(.callout)
+                        Spacer()
+                        if let version = model.availableUpdate {
+                            Button(L("Get version %@", version)) { model.openReleasePage() }.buttonStyle(SmallPillButtonStyle())
+                        } else {
+                            Button(L("Check now")) { model.checkForUpdate(force: true) }.buttonStyle(SmallPillButtonStyle())
+                        }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("Data"))
+                Card {
+                    HStack {
+                        Text(L("Everything stays on this Mac")).font(.callout)
+                        Spacer()
+                        Button(L("Show folder")) { model.showDataFolder() }.buttonStyle(SmallPillButtonStyle())
+                        Button(L("Reset baseline")) { resetting = true }.buttonStyle(SmallPillButtonStyle())
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

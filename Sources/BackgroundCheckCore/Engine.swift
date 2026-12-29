@@ -1,0 +1,122 @@
+import Foundation
+
+public struct CheckResult: Sendable {
+    public var baselineCreated: Bool
+    public var changes: [Change]
+    public var snapshot: Snapshot
+    public var failures: [String]
+}
+
+public final class Engine: @unchecked Sendable {
+    public let store: Store
+    public let environment: Environment
+    private let lock = NSLock()
+
+    public init(store: Store, environment: Environment = .live) {
+        self.store = store
+        self.environment = environment
+    }
+
+    /// Collects the current state, records what changed since the last check and saves the new state.
+    /// Changes are written to the log before the caller is told about them, so a failed notification
+    /// can never lose one.
+    public func check(now: Date = Date()) -> CheckResult {
+        lock.lock()
+        defer { lock.unlock() }
+        let preferences = store.loadPreferences()
+        let old = store.loadSnapshot()
+        var next = Snapshot()
+        var failures: [String] = []
+
+        for collector in Collectors.all {
+            let active = collector.categories.filter { preferences.groups.contains($0.group) }
+            // A switched-off group and a failed collector both keep their previous items:
+            // otherwise a hiccup would read as "everything removed" and then "everything added".
+            func carryOver(_ categories: [Category]) {
+                guard let old else { return }
+                for item in old.items.values where categories.contains(item.category) { next.items[item.id] = item }
+                next.categories.formUnion(old.categories.intersection(categories))
+            }
+            carryOver(collector.categories.filter { !active.contains($0) })
+            guard !active.isEmpty else { continue }
+            do {
+                for item in try collector.collect(environment) where active.contains(item.category) {
+                    next.items[item.id] = item
+                }
+                next.categories.formUnion(active)
+            } catch {
+                failures.append((error as? ShellError)?.message ?? "\(error)")
+                carryOver(active)
+            }
+        }
+
+        guard let old else {
+            store.save(next)
+            return CheckResult(baselineCreated: true, changes: [], snapshot: next, failures: failures)
+        }
+        let changes = Engine.diff(old: old, new: next, now: now)
+        store.append(changes)
+        store.save(next)
+        return CheckResult(baselineCreated: false, changes: changes, snapshot: next, failures: failures)
+    }
+
+    public static func diff(old: Snapshot, new: Snapshot, now: Date) -> [Change] {
+        var changes: [Change] = []
+        for (id, item) in new.items where old.categories.contains(item.category) {
+            if let before = old.items[id] {
+                if before.fingerprint != item.fingerprint {
+                    changes.append(Change(date: now, kind: .changed, item: item, previous: before.fingerprint))
+                }
+            } else {
+                changes.append(Change(date: now, kind: .added, item: item))
+            }
+        }
+        for (id, item) in old.items where new.items[id] == nil && new.categories.contains(item.category) {
+            changes.append(Change(date: now, kind: .removed, item: item))
+        }
+        return changes.sorted { ($0.item.category.rawValue, $0.item.name) < ($1.item.category.rawValue, $1.item.name) }
+    }
+}
+
+/// What deserves the user's attention right now.
+public enum Note: Identifiable, Hashable, Sendable {
+    case setting(Item)
+    case change(Change)
+    case stale(Date?)
+
+    public var id: String {
+        switch self {
+        case .setting(let item): return "setting|" + item.id
+        case .change(let change): return "change|" + change.id
+        case .stale: return "stale"
+        }
+    }
+}
+
+public enum Attention {
+    public static let window: TimeInterval = 7 * 86_400
+
+    /// A setting in the wrong state, a watcher that has stopped, and anything added or changed in
+    /// the last week that is still there and that the user has neither reviewed nor muted.
+    /// `changes` is newest first.
+    public static func notes(snapshot: Snapshot?, changes: [Change], preferences: Preferences,
+                             lastCheck: Date?, now: Date = Date()) -> [Note] {
+        var notes: [Note] = []
+        if let snapshot {
+            notes += snapshot.items.values
+                .filter { $0.category == .setting && !SecuritySettings.isAsExpected($0) && !preferences.muted.contains($0.id) }
+                .sorted { $0.name < $1.name }.map(Note.setting)
+        }
+        let staleAfter = TimeInterval(max(preferences.intervalMinutes, 60) * 60 * 2)
+        if lastCheck.map({ now.timeIntervalSince($0) > staleAfter }) ?? true { notes.append(.stale(lastCheck)) }
+
+        var seen = Set<String>()
+        let since = max(preferences.reviewedAt, now.addingTimeInterval(-window))
+        for change in changes where seen.insert(change.item.id).inserted {
+            guard change.kind != .removed, change.item.category != .setting, change.date > since,
+                  !preferences.muted.contains(change.item.id) else { continue }
+            notes.append(.change(change))
+        }
+        return notes
+    }
+}

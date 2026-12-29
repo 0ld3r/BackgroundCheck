@@ -1,0 +1,347 @@
+import CryptoKit
+import Foundation
+
+public struct Environment: Sendable {
+    public var home: URL
+    public var root: URL
+    /// False in tests: collectors that shell out to system tools return nothing.
+    public var runCommands: Bool
+
+    public init(home: URL, root: URL, runCommands: Bool) {
+        self.home = home
+        self.root = root
+        self.runCommands = runCommands
+    }
+
+    /// `BACKGROUNDCHECK_SCAN_ROOT` points the file-based checks at a folder with `home` and `root` inside,
+    /// so a trial run can add and remove startup items without touching the real ones.
+    public static var live: Environment {
+        if let trial = ProcessInfo.processInfo.environment["BACKGROUNDCHECK_SCAN_ROOT"], !trial.isEmpty {
+            let base = URL(fileURLWithPath: trial).resolvingSymlinksInPath()
+            return Environment(home: base.appendingPathComponent("home"), root: base.appendingPathComponent("root"), runCommands: true)
+        }
+        return Environment(home: FileManager.default.homeDirectoryForCurrentUser,
+                    root: URL(fileURLWithPath: "/"), runCommands: true)
+    }
+
+    func system(_ path: String) -> URL { root.appendingPathComponent(path) }
+
+    public var launchDirectories: [(URL, Category)] {
+        [(home.appendingPathComponent("Library/LaunchAgents"), .launchAgentUser),
+         (system("Library/LaunchAgents"), .launchAgentSystem),
+         (system("Library/LaunchDaemons"), .launchDaemon)]
+    }
+
+    public var namedDirectories: [(URL, Category)] {
+        [(system("Library/PrivilegedHelperTools"), .helper),
+         (system("Library/Security/SecurityAgentPlugins"), .authPlugin),
+         (system("Library/Extensions"), .kernelExtension)]
+    }
+
+    /// Directories worth watching for immediate checks.
+    public var watchedDirectories: [URL] {
+        launchDirectories.map(\.0) + namedDirectories.map(\.0)
+    }
+}
+
+public struct Browser: Sendable {
+    public let name: String
+    public let app: String
+    let support: String
+    let scheme: String
+
+    init(name: String, app: String, support: String, scheme: String = "chrome") {
+        self.name = name
+        self.app = app
+        self.support = support
+        self.scheme = scheme
+    }
+
+    public static let chromium: [Browser] = [
+        Browser(name: "Chrome", app: "Google Chrome", support: "Google/Chrome"),
+        Browser(name: "Brave", app: "Brave Browser", support: "BraveSoftware/Brave-Browser"),
+        Browser(name: "Edge", app: "Microsoft Edge", support: "Microsoft Edge", scheme: "edge"),
+        Browser(name: "Arc", app: "Arc", support: "Arc/User Data"),
+        Browser(name: "Vivaldi", app: "Vivaldi", support: "Vivaldi"),
+        Browser(name: "Chromium", app: "Chromium", support: "Chromium"),
+    ]
+}
+
+struct Collector {
+    let categories: [Category]
+    let collect: (Environment) throws -> [Item]
+}
+
+enum Collectors {
+    static let all: [Collector] = [
+        Collector(categories: [.launchAgentUser, .launchAgentSystem, .launchDaemon], collect: launchItems),
+        Collector(categories: [.helper, .authPlugin, .kernelExtension], collect: namedItems),
+        Collector(categories: [.shellFile, .sshKeys, .hosts], collect: files),
+        Collector(categories: [.cron], collect: cron),
+        Collector(categories: [.systemExtension], collect: systemExtensions),
+        Collector(categories: [.profile], collect: profiles),
+        Collector(categories: [.browserExtension], collect: browserExtensions),
+        Collector(categories: [.setting], collect: settings),
+    ]
+
+    static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func visibleNames(in directory: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { !$0.hasPrefix(".") }.sorted()
+    }
+
+    // MARK: Startup
+
+    static func launchItems(_ env: Environment) -> [Item] {
+        var items: [Item] = []
+        for (directory, category) in env.launchDirectories {
+            for name in visibleNames(in: directory) {
+                let url = directory.appendingPathComponent(name)
+                var label: String?, program = "", fingerprint = "unreadable"
+                if let data = try? Data(contentsOf: url) {
+                    fingerprint = digest(data)
+                    if let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+                        label = plist["Label"] as? String
+                        let arguments = plist["ProgramArguments"] as? [String] ?? []
+                        program = (plist["Program"] as? String) ?? arguments.first ?? ""
+                        // "/bin/sh" says nothing about what runs, so show the whole command.
+                        if isInterpreter(program), arguments.count > 1 {
+                            program = ([program] + arguments.dropFirst()).joined(separator: " ")
+                        }
+                    }
+                }
+                let shown = name.hasSuffix(".plist") ? String(name.dropLast(6)) : name
+                items.append(Item(category: category, key: name, name: shown, detail: program,
+                                  path: url.path, fingerprint: fingerprint, label: label))
+            }
+        }
+        return items
+    }
+
+    /// True when the program only runs a script it is given, which makes its own signature irrelevant.
+    static func isInterpreter(_ program: String) -> Bool {
+        let name = (program as NSString).lastPathComponent
+        return ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "env", "osascript", "open", "ruby", "perl", "node"].contains(name)
+            || name.hasPrefix("python")
+    }
+
+    static func namedItems(_ env: Environment) -> [Item] {
+        env.namedDirectories.flatMap { directory, category in
+            visibleNames(in: directory).map { name in
+                let path = directory.appendingPathComponent(name).path
+                return Item(category: category, key: name, name: name,
+                            detail: category == .helper ? path : "", path: path)
+            }
+        }
+    }
+
+    // MARK: Files
+
+    static func files(_ env: Environment) -> [Item] {
+        var items: [Item] = []
+        for name in [".zshrc", ".zprofile", ".zshenv", ".zlogin", ".profile", ".bash_profile", ".bashrc"] {
+            let url = env.home.appendingPathComponent(name)
+            if let data = try? Data(contentsOf: url) {
+                items.append(Item(category: .shellFile, key: name, name: name, path: url.path, fingerprint: digest(data)))
+            }
+        }
+        let keys = env.home.appendingPathComponent(".ssh/authorized_keys")
+        if let data = try? Data(contentsOf: keys) {
+            items.append(Item(category: .sshKeys, key: "authorized_keys", name: "authorized_keys",
+                              path: keys.path, fingerprint: digest(data)))
+        }
+        let hosts = env.system("etc/hosts")
+        if let data = try? Data(contentsOf: hosts) {
+            items.append(Item(category: .hosts, key: "hosts", name: "/etc/hosts", path: hosts.path, fingerprint: digest(data)))
+        }
+        return items
+    }
+
+    static func cron(_ env: Environment) throws -> [Item] {
+        guard env.runCommands else { return [] }
+        let output = try Shell.run("/usr/bin/crontab", ["-l"]).output
+        if output.contains("no crontab") { return [] }
+        return [Item(category: .cron, key: "crontab", name: "crontab", fingerprint: digest(Data(output.utf8)))]
+    }
+
+    // MARK: System
+
+    static func systemExtensions(_ env: Environment) throws -> [Item] {
+        guard env.runCommands else { return [] }
+        return parseSystemExtensions(try Shell.run("/usr/bin/systemextensionsctl", ["list"]).output)
+    }
+
+    static func parseSystemExtensions(_ output: String) -> [Item] {
+        output.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count >= 4, parts[2] != "teamID", parts[3].contains(".") else { return nil }
+            let bundle = parts[3].split(separator: " ").first.map(String.init) ?? parts[3]
+            return Item(category: .systemExtension, key: bundle, name: bundle,
+                        detail: "Team " + parts[2], fingerprint: parts[2])
+        }
+    }
+
+    static func profiles(_ env: Environment) throws -> [Item] {
+        guard env.runCommands else { return [] }
+        var items: [Item] = []
+        for line in try Shell.run("/usr/bin/profiles", ["list"]).output.split(separator: "\n") {
+            if let range = line.range(of: "profileIdentifier:") {
+                let id = line[range.upperBound...].trimmingCharacters(in: .whitespaces)
+                items.append(Item(category: .profile, key: id, name: id))
+            }
+        }
+        var enrolled = "no", server = ""
+        for line in try Shell.run("/usr/bin/profiles", ["status", "-type", "enrollment"]).output.split(separator: "\n") {
+            if line.hasPrefix("MDM enrollment:") {
+                enrolled = line.dropFirst("MDM enrollment:".count).trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("MDM server:") {
+                let value = line.dropFirst("MDM server:".count).trimmingCharacters(in: .whitespaces)
+                server = URL(string: value)?.host ?? ""
+            }
+        }
+        let value = server.isEmpty ? enrolled : "\(enrolled) · \(server)"
+        items.append(Item(category: .profile, key: "mdm", name: "Device management (MDM)", detail: value, fingerprint: value))
+        return items
+    }
+
+    // MARK: Browsers
+
+    static func browserExtensions(_ env: Environment) throws -> [Item] {
+        let support = env.home.appendingPathComponent("Library/Application Support")
+        var items: [Item] = []
+        for browser in Browser.chromium {
+            let base = support.appendingPathComponent(browser.support)
+            let names = profileNames(base)
+            for profile in visibleNames(in: base) {
+                let extensions = base.appendingPathComponent(profile).appendingPathComponent("Extensions")
+                for id in visibleNames(in: extensions) where id != "Temp" {
+                    let directory = extensions.appendingPathComponent(id)
+                    var isDirectory: ObjCBool = false
+                    guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+                          isDirectory.boolValue else { continue }
+                    items.append(Item(category: .browserExtension, key: "\(browser.name)/\(profile)/\(id)",
+                                      name: chromiumExtensionName(directory) ?? id, detail: id,
+                                      section: "\(browser.name) · \(names[profile] ?? profile)",
+                                      path: directory.path, browser: browser.name, profile: profile))
+                }
+            }
+        }
+        items += firefoxExtensions(support.appendingPathComponent("Firefox/Profiles"))
+        if env.runCommands { items += try safariExtensions() }
+        return items
+    }
+
+    static func profileNames(_ base: URL) -> [String: String] {
+        guard let data = try? Data(contentsOf: base.appendingPathComponent("Local State")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cache = (json["profile"] as? [String: Any])?["info_cache"] as? [String: Any] else { return [:] }
+        return cache.compactMapValues { ($0 as? [String: Any])?["name"] as? String }
+    }
+
+    /// Name from the newest version's manifest. `__MSG_key__` is looked up in the default locale.
+    static func chromiumExtensionName(_ directory: URL) -> String? {
+        guard let version = visibleNames(in: directory).last else { return nil }
+        let base = directory.appendingPathComponent(version)
+        guard let manifest = json(base.appendingPathComponent("manifest.json")),
+              var name = manifest["name"] as? String else { return nil }
+        if name.hasPrefix("__MSG_"), name.hasSuffix("__") {
+            let key = String(name.dropFirst(6).dropLast(2)).lowercased()
+            let locale = manifest["default_locale"] as? String ?? "en"
+            let messages = json(base.appendingPathComponent("_locales/\(locale)/messages.json")) ?? [:]
+            let match = messages.first { $0.key.lowercased() == key }?.value as? [String: Any]
+            name = match?["message"] as? String ?? ""
+        }
+        return name.isEmpty ? nil : String(name.prefix(80))
+    }
+
+    static func json(_ url: URL) -> [String: Any]? {
+        guard var data = try? Data(contentsOf: url) else { return nil }
+        if data.starts(with: [0xEF, 0xBB, 0xBF]) { data.removeFirst(3) }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    static func firefoxExtensions(_ profiles: URL) -> [Item] {
+        var items: [Item] = []
+        for profile in visibleNames(in: profiles) {
+            guard let root = json(profiles.appendingPathComponent(profile).appendingPathComponent("extensions.json")),
+                  let addons = root["addons"] as? [[String: Any]] else { continue }
+            let shown = profile.split(separator: ".").dropFirst().joined(separator: ".")
+            for addon in addons where addon["type"] as? String == "extension" && addon["location"] as? String == "app-profile" {
+                guard let id = addon["id"] as? String else { continue }
+                let name = (addon["defaultLocale"] as? [String: Any])?["name"] as? String ?? id
+                items.append(Item(category: .browserExtension, key: "Firefox/\(profile)/\(id)", name: name, detail: id,
+                                  section: "Firefox · \(shown.isEmpty ? profile : shown)", browser: "Firefox", profile: profile))
+            }
+        }
+        return items
+    }
+
+    static func safariExtensions() throws -> [Item] {
+        var seen = Set<String>(), items: [Item] = []
+        for point in ["com.apple.Safari.web-extension", "com.apple.Safari.extension", "com.apple.Safari.content-blocker"] {
+            for bundle in parsePluginKit(try Shell.run("/usr/bin/pluginkit", ["-m", "-p", point]).output)
+            where seen.insert(bundle).inserted {
+                items.append(Item(category: .browserExtension, key: "Safari/\(bundle)", name: bundle, detail: bundle,
+                                  section: "Safari", browser: "Safari"))
+            }
+        }
+        return items
+    }
+
+    /// Lines look like `+    com.example.extension(1.2)`. The version is dropped so an update is not a change.
+    static func parsePluginKit(_ output: String) -> [String] {
+        output.split(separator: "\n").compactMap { line in
+            let trimmed = line.trimmingCharacters(in: CharacterSet(charactersIn: "+-!? \t"))
+            guard let paren = trimmed.firstIndex(of: "("), trimmed.contains(".") else { return nil }
+            return String(trimmed[..<paren])
+        }
+    }
+
+    // MARK: Security settings
+
+    static func settings(_ env: Environment) throws -> [Item] {
+        guard env.runCommands else { return [] }
+        func state(_ tool: String, _ arguments: [String], on marker: String) throws -> String {
+            try Shell.run(tool, arguments).output.contains(marker) ? "on" : "off"
+        }
+        func update(_ key: String) throws -> String {
+            let result = try Shell.run("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SoftwareUpdate", key])
+            let value = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            return result.status != 0 ? "default" : (value == "1" ? "on" : value == "0" ? "off" : value)
+        }
+        func port(_ number: Int) throws -> String {
+            try Shell.run("/usr/bin/nc", ["-z", "-G", "1", "127.0.0.1", String(number)], timeout: 5).status == 0 ? "open" : "closed"
+        }
+        let values: [(String, String)] = [
+            ("FileVault", try state("/usr/bin/fdesetup", ["status"], on: "FileVault is On")),
+            ("Firewall", try state("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"], on: "enabled")),
+            ("System Integrity Protection", try state("/usr/bin/csrutil", ["status"], on: "status: enabled")),
+            ("Gatekeeper", try state("/usr/sbin/spctl", ["--status"], on: "assessments enabled")),
+            ("Automatic macOS updates", try update("AutomaticallyInstallMacOSUpdates")),
+            ("Security responses and system files", try update("CriticalUpdateInstall")),
+            ("XProtect and Gatekeeper data updates", try update("ConfigDataInstall")),
+            ("Remote Login (SSH)", try port(22)),
+            ("Screen Sharing", try port(5900)),
+            ("File Sharing", try port(445)),
+        ]
+        return values.map { Item(category: .setting, key: $0.0, name: $0.0, detail: $0.1, fingerprint: $0.1) }
+    }
+}
+
+public enum SecuritySettings {
+    /// Value each setting should have. "default" (key never written) is accepted for updates.
+    public static let expected: [String: String] = [
+        "FileVault": "on", "Firewall": "on", "System Integrity Protection": "on", "Gatekeeper": "on",
+        "Automatic macOS updates": "on", "Security responses and system files": "on",
+        "XProtect and Gatekeeper data updates": "on",
+        "Remote Login (SSH)": "closed", "Screen Sharing": "closed", "File Sharing": "closed",
+    ]
+
+    public static func isAsExpected(_ item: Item) -> Bool {
+        guard item.category == .setting, let wanted = expected[item.name] else { return true }
+        return item.detail == wanted || item.detail == "default"
+    }
+}

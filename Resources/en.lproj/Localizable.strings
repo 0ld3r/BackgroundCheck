@@ -1,0 +1,7 @@
+/* English is the base language: the text in the code is the key, so nothing needs to be listed here.
+   To add a language, copy fi.lproj, rename it to your language code and translate the right-hand side. */
+"on" = "On";
+"off" = "Off";
+"open" = "Open";
+"closed" = "Closed";
+"default" = "Default";

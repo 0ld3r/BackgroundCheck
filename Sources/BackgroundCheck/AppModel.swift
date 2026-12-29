@@ -1,0 +1,251 @@
+import AppKit
+import ServiceManagement
+import UserNotifications
+import BackgroundCheckCore
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var snapshot: Snapshot?
+    @Published var changes: [Change] = []
+    @Published var preferences: Preferences
+    @Published var lastCheck: Date?
+    @Published var checking = false
+    @Published var message: String?
+    @Published var signers: [String: Signer] = [:]
+    @Published var availableUpdate: String?
+    @Published var launchAtLogin = false
+
+    let store: Store
+    let engine: Engine
+    let demo: Bool
+    private var timer: Timer?
+    private var sources: [String: DispatchSourceFileSystemObject] = [:]
+    private var pending: DispatchWorkItem?
+
+    static let repository = "0ld3r/BackgroundCheck"
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    }
+
+    init(demo: Bool = false) {
+        self.demo = demo
+        store = Store()
+        engine = Engine(store: store)
+        preferences = demo ? Preferences() : store.loadPreferences()
+        Language.apply(preferences.language)
+        if demo {
+            Demo.fill(self)
+        } else {
+            snapshot = store.loadSnapshot()
+            changes = store.loadChanges()
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+
+    // MARK: Derived
+
+    var items: [Item] { snapshot.map { Array($0.items.values) } ?? [] }
+    var notes: [Note] {
+        Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: lastCheck ?? (demo ? Date() : nil))
+    }
+    func count(_ group: WatchGroup) -> Int { items.filter { $0.category.group == group }.count }
+    var settings: [Item] { items.filter { $0.category == .setting }.sorted { $0.name < $1.name } }
+    var settingsInOrder: Int { settings.filter(SecuritySettings.isAsExpected).count }
+
+    func sections(_ filter: (Item) -> Bool) -> [(String, [Item])] {
+        let grouped = Dictionary(grouping: items.filter(filter)) { $0.section.isEmpty ? L($0.category.title) : $0.section }
+        let order = BackgroundCheckCore.Category.allCases.map { L($0.title) }
+        return grouped.map { ($0.key, $0.value.sorted { $0.name.lowercased() < $1.name.lowercased() }) }
+            .sorted { (order.firstIndex(of: $0.0) ?? 99, $0.0) < (order.firstIndex(of: $1.0) ?? 99, $1.0) }
+    }
+
+    // MARK: Checking
+
+    func start() {
+        guard !demo else { return }
+        check()
+        reschedule()
+        checkForUpdate()
+    }
+
+    func reschedule() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(preferences.intervalMinutes * 60), repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.check(); self?.checkForUpdate() }
+        }
+    }
+
+    /// A startup directory changing is the moment that matters, so it triggers a check right away
+    /// (after a short pause, because installers write several files in a row). Runs again on every
+    /// check, so a directory that did not exist at launch or was replaced is picked up later.
+    private func watchDirectories() {
+        for directory in engine.environment.watchedDirectories where sources[directory.path] == nil {
+            // A Mac where nothing has installed a launch agent has no LaunchAgents folder yet.
+            // Watching the parent catches the moment the first installer creates it.
+            var descriptor = open(directory.path, O_EVTONLY)
+            let missing = descriptor < 0
+            if missing { descriptor = open(directory.deletingLastPathComponent().path, O_EVTONLY) }
+            guard descriptor >= 0 else { continue }
+            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: .main)
+            source.setEventHandler { [weak self, weak source] in
+                if missing, !FileManager.default.fileExists(atPath: directory.path) { return }
+                if let source, missing || !source.data.isDisjoint(with: [.delete, .rename]) {
+                    source.cancel()
+                    self?.sources[directory.path] = nil
+                }
+                self?.pending?.cancel()
+                let work = DispatchWorkItem { self?.check() }
+                self?.pending = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+            }
+            source.setCancelHandler { close(descriptor) }
+            source.resume()
+            sources[directory.path] = source
+        }
+    }
+
+    func check() {
+        guard !demo, !checking else { return }
+        checking = true
+        watchDirectories()
+        Task {
+            let engine = self.engine
+            let result = await Task.detached { engine.check() }.value
+            snapshot = result.snapshot
+            lastCheck = Date()
+            checking = false
+            if !result.changes.isEmpty {
+                changes = store.loadChanges()
+                notify(result.changes.filter { !preferences.muted.contains($0.item.id) })
+            }
+            refreshSigners()
+        }
+    }
+
+    private func refreshSigners() {
+        // Read again on every check: a program can be replaced without its startup item changing.
+        let paths = Set(items.compactMap(\.signedFile))
+        guard !paths.isEmpty else { return }
+        Task {
+            let found = await Task.detached { Dictionary(uniqueKeysWithValues: paths.map { ($0, Signature.signer(ofFileAt: $0)) }) }.value
+            signers = found
+        }
+    }
+
+    // MARK: Notifications
+
+    func requestNotificationPermission() {
+        guard !demo, Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func notify(_ changes: [Change]) {
+        guard preferences.notify, !changes.isEmpty, Bundle.main.bundleIdentifier != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = changes.count == 1 ? L("1 change on this Mac") : L("%d changes on this Mac", changes.count)
+        content.body = changes.prefix(4).map(describe).joined(separator: "\n")
+            + (changes.count > 4 ? "\n" + L("and %d more", changes.count - 4) : "")
+        if preferences.sound { content.sound = .default }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
+    func describe(_ change: Change) -> String {
+        let verb: String
+        switch change.kind {
+        case .added: verb = L("Added")
+        case .removed: verb = L("Removed")
+        case .changed: verb = L("Changed")
+        }
+        return "\(verb): \(L(change.item.name)) (\(change.item.section.isEmpty ? L(change.item.category.title) : change.item.section))"
+    }
+
+    // MARK: Actions
+
+    func update(_ change: (inout Preferences) -> Void) {
+        change(&preferences)
+        Language.apply(preferences.language)
+        if !demo { store.save(preferences) }
+        objectWillChange.send()
+    }
+
+    func markReviewed() { update { $0.reviewedAt = Date() } }
+
+    func toggleMute(_ item: Item) {
+        update { if !$0.muted.insert(item.id).inserted { $0.muted.remove(item.id) } }
+    }
+
+    func remove(_ item: Item) {
+        guard !demo else { return }
+        message = nil
+        Task {
+            let error = await Task.detached { Removal.remove(item) }.value
+            switch error {
+            case nil, .cancelled: message = nil
+            case .notAllowed: message = L("This item cannot be removed from here.")
+            case .symbolicLink: message = L("This item is a link. Remove it in Finder.")
+            case .failed(let text): message = L("Could not remove the item.") + " " + text
+            }
+            check()
+        }
+    }
+
+    func openInBrowser(_ item: Item) {
+        guard !demo, let commands = Removal.openCommands(for: item) else { return }
+        Task {
+            for (index, arguments) in commands.enumerated() {
+                // Gives the browser time to bring the profile's window to the front.
+                if index > 0 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                process.arguments = arguments
+                try? process.run()
+            }
+        }
+    }
+
+    func reveal(_ item: Item) {
+        guard let path = item.path else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        guard !demo else { launchAtLogin = on; return }
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            message = L("Could not change the login item.") + " " + error.localizedDescription
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func resetBaseline() {
+        guard !demo else { return }
+        store.reset()
+        snapshot = nil
+        changes = []
+        check()
+    }
+
+    func showDataFolder() { NSWorkspace.shared.open(store.directory) }
+
+    // MARK: Updates
+
+    /// One request a day to GitHub's public API for the latest release tag. Nothing about this Mac is sent.
+    func checkForUpdate(force: Bool = false) {
+        guard !demo, preferences.checkForUpdates || force,
+              force || Date().timeIntervalSince(preferences.lastUpdateCheck) > 86_400,
+              let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { return }
+        update { $0.lastUpdateCheck = Date() }
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = json["tag_name"] as? String else { return }
+            let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+            availableUpdate = latest.compare(Self.version, options: .numeric) == .orderedDescending ? latest : nil
+        }
+    }
+
+    func openReleasePage() {
+        if let url = URL(string: "https://github.com/\(Self.repository)/releases/latest") { NSWorkspace.shared.open(url) }
+    }
+}

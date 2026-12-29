@@ -1,0 +1,135 @@
+import SwiftUI
+import BackgroundCheckCore
+
+struct PillButtonStyle: ButtonStyle {
+    var prominent = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .foregroundStyle(prominent ? Color.accentColor : Color.primary)
+            .background(Capsule().fill(prominent ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.07)))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+struct SmallPillButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+/// Drawn in SwiftUI so it looks the same in the app and in rendered screenshots.
+struct SwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer(minLength: 12)
+            Capsule()
+                .fill(configuration.isOn ? Color.green : Color.primary.opacity(0.15))
+                .frame(width: 36, height: 22)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(.white).padding(2).shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+                }
+                .animation(.easeOut(duration: 0.15), value: configuration.isOn)
+                .onTapGesture { configuration.isOn.toggle() }
+        }
+    }
+}
+
+struct Choice<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, title in
+                Button(title) { selection = value }
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .foregroundStyle(selection == value ? Color.accentColor : Color.secondary)
+                    .background(Capsule().fill(selection == value ? Color.accentColor.opacity(0.18) : Color.clear))
+                    .contentShape(Capsule())
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.primary.opacity(0.06)))
+    }
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+}
+
+extension Change.Kind {
+    var symbol: String {
+        switch self {
+        case .added: return "plus.circle.fill"
+        case .removed: return "minus.circle.fill"
+        case .changed: return "pencil.circle.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .added: return .blue
+        case .removed: return .gray
+        case .changed: return .orange
+        }
+    }
+}
+
+enum Format {
+    static var locale: Locale = .current
+
+    static func short(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        if Calendar.current.isDateInToday(date) {
+            formatter.dateStyle = .none
+            formatter.timeStyle = .short
+            return formatter.string(from: date)
+        }
+        if Calendar.current.isDateInYesterday(date) { return L("Yesterday") }
+        formatter.setLocalizedDateFormatFromTemplate("dMMM")
+        return formatter.string(from: date)
+    }
+
+    static func full(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("dMMMHm")
+        return formatter.string(from: date)
+    }
+}
+
+func displayName(_ item: Item) -> String { item.category == .setting ? L(item.name) : item.name }
+func displaySection(_ item: Item) -> String { item.section.isEmpty ? L(item.category.title) : item.section }
+
+func signerText(_ signer: Signer?) -> (text: String, warning: Bool)? {
+    switch signer {
+    case .apple: return ("Apple", false)
+    case .developer(let name, let team): return (team.isEmpty ? name : "\(name) · \(team)", false)
+    case .adHoc: return (L("Signed locally, no developer identity"), true)
+    case .unsigned: return (L("Not signed"), true)
+    case .invalid: return (L("Signature is broken"), true)
+    case .unknown, nil: return nil
+    }
+}

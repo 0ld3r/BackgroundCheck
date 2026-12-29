@@ -1,0 +1,176 @@
+import XCTest
+@testable import BackgroundCheckCore
+
+final class CoreTests: XCTestCase {
+    var temp: URL!
+    var env: Environment!
+
+    override func setUpWithError() throws {
+        temp = FileManager.default.temporaryDirectory.appendingPathComponent("backgroundcheck-" + UUID().uuidString).resolvingSymlinksInPath()
+        env = Environment(home: temp.appendingPathComponent("home"), root: temp.appendingPathComponent("root"), runCommands: false)
+        for directory in env.watchedDirectories {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: temp) }
+
+    func agent(_ name: String, program: String = "/usr/bin/true") throws -> URL {
+        let url = env.home.appendingPathComponent("Library/LaunchAgents/\(name).plist")
+        let plist: [String: Any] = ["Label": name, "ProgramArguments": [program]]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        return url
+    }
+
+    func engine() -> Engine { Engine(store: Store(directory: temp.appendingPathComponent("data")), environment: env) }
+
+    func testFirstCheckIsASilentBaseline() throws {
+        _ = try agent("com.example.one")
+        let result = engine().check()
+        XCTAssertTrue(result.baselineCreated)
+        XCTAssertTrue(result.changes.isEmpty)
+        XCTAssertEqual(result.snapshot.items.count, 1)
+    }
+
+    func testAddedChangedAndRemovedAreReportedOnce() throws {
+        let engine = engine()
+        _ = engine.check()
+        let url = try agent("com.example.new")
+        var changes = engine.check().changes
+        XCTAssertEqual(changes.map(\.kind), [.added])
+        XCTAssertEqual(changes.first?.item.detail, "/usr/bin/true")
+        XCTAssertTrue(engine.check().changes.isEmpty)
+
+        _ = try agent("com.example.new", program: "/usr/bin/false")
+        changes = engine.check().changes
+        XCTAssertEqual(changes.map(\.kind), [.changed])
+
+        try FileManager.default.removeItem(at: url)
+        XCTAssertEqual(engine.check().changes.map(\.kind), [.removed])
+        XCTAssertEqual(engine.store.loadChanges().count, 3)
+    }
+
+    func testScriptsShowTheirCommandInsteadOfTheShellsSignature() throws {
+        let url = env.home.appendingPathComponent("Library/LaunchAgents/com.example.script.plist")
+        let plist: [String: Any] = ["Label": "com.example.script", "ProgramArguments": ["/bin/sh", "-c", "/tmp/run.sh"]]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        _ = try agent("com.example.app", program: "/Applications/My App.app/Contents/MacOS/App")
+        let items = Collectors.launchItems(env)
+        XCTAssertEqual(items.map(\.detail), ["/Applications/My App.app/Contents/MacOS/App", "/bin/sh -c /tmp/run.sh"])
+        XCTAssertEqual(items.map(\.signedFile), ["/Applications/My App.app/Contents/MacOS/App", nil])
+    }
+
+    func testSwitchedOffGroupKeepsItsItemsAndStaysQuiet() throws {
+        let engine = engine()
+        _ = try agent("com.example.one")
+        _ = engine.check()
+        var preferences = Preferences()
+        preferences.groups.remove(.startup)
+        engine.store.save(preferences)
+        _ = try agent("com.example.two")
+        let result = engine.check()
+        XCTAssertTrue(result.changes.isEmpty)
+        XCTAssertEqual(result.snapshot.items.count, 1)
+    }
+
+    func testCategoryNewToTheSnapshotIsBaselinedSilently() {
+        var old = Snapshot()
+        old.categories = [.launchAgentUser]
+        var new = Snapshot()
+        new.categories = [.launchAgentUser, .browserExtension]
+        let item = Item(category: .browserExtension, key: "Chrome/Default/abc", name: "Ext")
+        new.items[item.id] = item
+        XCTAssertTrue(Engine.diff(old: old, new: new, now: Date()).isEmpty)
+    }
+
+    func testCleanReplacesControlCharacters() {
+        XCTAssertEqual(clean("a\u{0}b\nc\u{202E}d"), "a?b?c?d")
+        XCTAssertEqual(clean(String(repeating: "x", count: 500)).count, 300)
+        XCTAssertEqual(clean("Käynnistys ✓"), "Käynnistys ✓")
+    }
+
+    func testRemovalAcceptsOnlyPlainNamesInStartupDirectories() throws {
+        let url = try agent("com.example.one")
+        let good = Item(category: .launchAgentUser, key: "a", name: "com.example.one", path: url.path)
+        XCTAssertEqual(try Removal.validate(good, environment: env).get(), url)
+
+        func rejected(_ item: Item) -> Bool { (try? Removal.validate(item, environment: env).get()) == nil }
+        let agents = env.home.appendingPathComponent("Library/LaunchAgents").path
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "b", name: "x", path: "/etc/hosts")))
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "c", name: "x", path: agents + "/../../secret")))
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "d", name: "x", path: agents + "/sub/x.plist")))
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "e", name: "x", path: agents + "/.hidden")))
+        XCTAssertTrue(rejected(Item(category: .hosts, key: "f", name: "hosts", path: url.path)))
+        XCTAssertTrue(rejected(Item(category: .launchAgentUser, key: "g", name: "io.github.0ld3r.backgroundcheck.helper", path: url.path)))
+    }
+
+    func testRemovingALinkLeavesItsTargetAlone() throws {
+        // Moves a file to the real Trash, so it only runs when asked for.
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BACKGROUNDCHECK_TRASH_TESTS"] == "1")
+        let target = temp.appendingPathComponent("target.txt")
+        try Data("keep".utf8).write(to: target)
+        let link = env.home.appendingPathComponent("Library/LaunchAgents/com.example.link.plist")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let item = Item(category: .launchAgentUser, key: "l", name: "com.example.link", path: link.path)
+        XCTAssertNil(Removal.remove(item, environment: env))
+        XCTAssertNil(try? FileManager.default.attributesOfItem(atPath: link.path))
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "keep")
+    }
+
+    func testOpenCommandsRejectOddIdentifiers() {
+        let id = String(repeating: "a", count: 32)
+        let good = Item(category: .browserExtension, key: "k", name: "Ext", detail: id, browser: "Chrome", profile: "Profile 1")
+        XCTAssertEqual(Removal.openCommands(for: good), [["-na", "Google Chrome", "--args", "--profile-directory=Profile 1"],
+                                                         ["-a", "Google Chrome", "chrome://extensions/?id=\(id)"]])
+        let edge = Item(category: .browserExtension, key: "k", name: "Ext", detail: id, browser: "Edge", profile: "Default")
+        XCTAssertEqual(Removal.openCommands(for: edge)?.last?.last, "edge://extensions/?id=\(id)")
+        let badId = Item(category: .browserExtension, key: "k", name: "Ext", detail: "x --flag", browser: "Chrome", profile: "Default")
+        XCTAssertNil(Removal.openCommands(for: badId))
+        let badProfile = Item(category: .browserExtension, key: "k", name: "Ext", detail: id, browser: "Chrome", profile: "../x")
+        XCTAssertNil(Removal.openCommands(for: badProfile))
+    }
+
+    func testAttention() {
+        let now = Date()
+        var snapshot = Snapshot()
+        let firewall = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
+        let vault = Item(category: .setting, key: "FileVault", name: "FileVault", detail: "on", fingerprint: "on")
+        snapshot.items = [firewall.id: firewall, vault.id: vault]
+        let kept = Item(category: .launchDaemon, key: "kept", name: "com.example.kept")
+        let gone = Item(category: .launchDaemon, key: "gone", name: "com.example.gone")
+        let old = Item(category: .launchDaemon, key: "old", name: "com.example.old")
+        let changes = [  // newest first
+            Change(date: now.addingTimeInterval(-60), kind: .removed, item: gone),
+            Change(date: now.addingTimeInterval(-120), kind: .added, item: gone),
+            Change(date: now.addingTimeInterval(-180), kind: .added, item: kept),
+            Change(date: now.addingTimeInterval(-9 * 86_400), kind: .added, item: old),
+        ]
+        var preferences = Preferences()
+        var notes = Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: now, now: now)
+        XCTAssertEqual(notes.map(\.id), ["setting|" + firewall.id, "change|" + changes[2].id])
+
+        preferences.reviewedAt = now
+        notes = Attention.notes(snapshot: snapshot, changes: changes, preferences: preferences, lastCheck: now, now: now)
+        XCTAssertEqual(notes.map(\.id), ["setting|" + firewall.id])
+
+        notes = Attention.notes(snapshot: nil, changes: [], preferences: Preferences(), lastCheck: now.addingTimeInterval(-3 * 3600), now: now)
+        XCTAssertEqual(notes.map(\.id), ["stale"])
+    }
+
+    func testParsers() {
+        let sysext = "1 extension(s)\n--- com.apple.system_extension.driver_extension\nenabled\tactive\tteamID\tbundleID (version)\tname\t[state]\n*\t*\tABCDE12345\tcom.example.driver (6.0.0/6)\tcom.example.driver\t[activated enabled]\n"
+        let parsed = Collectors.parseSystemExtensions(sysext)
+        XCTAssertEqual(parsed.map(\.name), ["com.example.driver"])
+        XCTAssertEqual(parsed.first?.fingerprint, "ABCDE12345")
+        XCTAssertEqual(Collectors.parsePluginKit("+    com.example.blocker(4.0.9)\n     com.example.other.web(1.2)\n"),
+                       ["com.example.blocker", "com.example.other.web"])
+    }
+
+    func testChromiumExtensionNameUsesDefaultLocale() throws {
+        let base = temp.appendingPathComponent("ext/1.0_0")
+        try FileManager.default.createDirectory(at: base.appendingPathComponent("_locales/en"), withIntermediateDirectories: true)
+        try Data(#"{"name":"__MSG_appName__","default_locale":"en"}"#.utf8).write(to: base.appendingPathComponent("manifest.json"))
+        try Data(#"{"appname":{"message":"Tidy Tabs"}}"#.utf8).write(to: base.appendingPathComponent("_locales/en/messages.json"))
+        XCTAssertEqual(Collectors.chromiumExtensionName(temp.appendingPathComponent("ext")), "Tidy Tabs")
+    }
+}
