@@ -375,21 +375,28 @@ enum Collectors {
         guard env.runCommands else { return [] }
         var seen = Set<String>(), items: [Item] = []
         for point in ["com.apple.Safari.web-extension", "com.apple.Safari.extension", "com.apple.Safari.content-blocker"] {
-            for bundle in parsePluginKit(try Shell.run("/usr/bin/pluginkit", ["-m", "-p", point]).output)
-            where seen.insert(bundle).inserted {
-                items.append(Item(category: .browserExtension, key: "Safari/\(bundle)", name: bundle, detail: bundle,
-                                  section: "Safari", browser: "Safari"))
+            for plugin in parsePluginKit(try Shell.run("/usr/bin/pluginkit", ["-m", "-v", "-p", point]).output)
+            where seen.insert(plugin.id).inserted {
+                items.append(safariExtension(plugin.id, path: plugin.path))
             }
         }
         return items
     }
 
-    /// Lines look like `+    com.example.extension(1.2)`. The version is dropped so an update is not a change.
-    static func parsePluginKit(_ output: String) -> [String] {
+    static func safariExtension(_ id: String, path: String?) -> Item {
+        let info = path.flatMap { NSDictionary(contentsOfFile: $0 + "/Contents/Info.plist") }
+        let name = ["CFBundleDisplayName", "CFBundleName"].lazy.compactMap { info?[$0] as? String }.first { !$0.isEmpty }
+        return Item(category: .browserExtension, key: "Safari/\(id)", name: name ?? id, detail: id, section: "Safari", browser: "Safari")
+    }
+
+    /// Lines look like `+    com.example.extension(1.2)`, then the UUID, the date and the path after tabs.
+    /// The version is dropped so an update is not a change.
+    static func parsePluginKit(_ output: String) -> [(id: String, path: String?)] {
         output.split(separator: "\n").compactMap { line in
-            let trimmed = line.trimmingCharacters(in: CharacterSet(charactersIn: "+-!? \t"))
-            guard let paren = trimmed.firstIndex(of: "("), trimmed.contains(".") else { return nil }
-            return String(trimmed[..<paren])
+            let fields = line.split(separator: "\t")
+            let first = (fields.first ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "+-!? "))
+            guard let paren = first.firstIndex(of: "("), first.contains(".") else { return nil }
+            return (String(first[..<paren]), fields.last.map(String.init).flatMap { $0.hasPrefix("/") ? $0 : nil })
         }
     }
 

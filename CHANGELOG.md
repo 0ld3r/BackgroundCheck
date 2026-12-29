@@ -4,6 +4,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+- Safari extensions are listed by name
 - A system tool that never finishes no longer stops the checks
 - An extension kept in several versions is named after the newest one
 

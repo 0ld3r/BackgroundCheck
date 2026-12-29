@@ -502,8 +502,13 @@ final class CoreTests: XCTestCase {
         let parsed = Collectors.parseSystemExtensions(sysext)
         XCTAssertEqual(parsed.map(\.name), ["com.example.driver"])
         XCTAssertEqual(parsed.first?.fingerprint, "ABCDE12345")
-        XCTAssertEqual(Collectors.parsePluginKit("+    com.example.blocker(4.0.9)\n     com.example.other.web(1.2)\n"),
-                       ["com.example.blocker", "com.example.other.web"])
+        let plugins = Collectors.parsePluginKit("""
+        +    com.example.blocker(4.0.9)\tED5A11AC\t2026-12-11 09:27:33 +0000\t/Applications/A (b).app/Contents/PlugIns/My Blocker.appex
+             com.example.other.web(1.2)
+         (2 plug-ins)
+        """)
+        XCTAssertEqual(plugins.map(\.id), ["com.example.blocker", "com.example.other.web"])
+        XCTAssertEqual(plugins.map(\.path), ["/Applications/A (b).app/Contents/PlugIns/My Blocker.appex", nil])
     }
 
     func testPartsOfTheBrowserItselfAreNotListed() throws {
@@ -552,5 +557,31 @@ final class CoreTests: XCTestCase {
             }
             XCTAssertEqual(Collectors.chromiumExtensionName(folder), versions[1])
         }
+    }
+
+    func testSafariExtensionsAreListedByName() throws {
+        func item(_ info: [String: Any]?) throws -> Item {
+            let bundle = temp.appendingPathComponent("\(UUID().uuidString)/My Blocker.appex")
+            try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+            if let info {
+                try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                    .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+            }
+            return Collectors.safariExtension("com.example.blocker", path: bundle.path)
+        }
+        let named = try item(["CFBundleDisplayName": "My\nBlocker", "CFBundleName": "Target"])
+        XCTAssertEqual(named.name, "My?Blocker")
+        XCTAssertEqual(try item(["CFBundleDisplayName": "", "CFBundleName": "Target"]).name, "Target")
+        XCTAssertEqual(try item(nil).name, "com.example.blocker")
+
+        // Listed by identifier until now. Getting a name is not news.
+        let before = Collectors.safariExtension("com.example.blocker", path: nil)
+        func snapshot(_ item: Item) -> Snapshot {
+            var snapshot = Snapshot()
+            snapshot.categories = [.browserExtension]
+            snapshot.items = [item.id: item]
+            return snapshot
+        }
+        XCTAssertTrue(Engine.diff(old: snapshot(before), new: snapshot(named), now: Date()).isEmpty)
     }
 }

@@ -34,7 +34,7 @@ enum Demo {
             add(item)
             return item
         }
-        _ = ext("Safari", "Extensions", "com.contentshield.safari", "com.contentshield.safari")
+        _ = ext("Safari", "Extensions", "Content Shield", "com.contentshield.safari")
         _ = ext("Chrome", "Personal", "Password Vault", "abcdefghijklmnopabcdefghijklmnop")
         _ = ext("Chrome", "Personal", "Tab Tidy", "bcdefghijklmnopabcdefghijklmnopa")
         let coupon = ext("Chrome", "Personal", "Coupon Finder Plus", "cdefghijklmnopabcdefghijklmnopab")
