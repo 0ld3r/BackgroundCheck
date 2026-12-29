@@ -718,4 +718,49 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(shown(preferences)?.kind, .changed)
         XCTAssertEqual(shown(preferences)?.gained, update.gained)
     }
+
+    // MARK: Startup items inside apps
+
+    func testStartupItemsInsideAppsAreListedWhenTheyAreOn() throws {
+        func write(_ plist: [String: Any], _ path: String) throws {
+            let url = env.root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        }
+        try write(["CFBundleIdentifier": "com.example.on"], "Applications/Notes.app/Contents/Library/LoginItems/Helper.app/Contents/Info.plist")
+        try write(["CFBundleIdentifier": "com.example.off"], "Applications/Mail.app/Contents/Library/LoginItems/Helper.app/Contents/Info.plist")
+        try write(["CFBundleIdentifier": "com.example.never"], "Applications/Chat.app/Contents/Library/LoginItems/Helper.app/Contents/Info.plist")
+        try write(["Label": "com.example.agent", "BundleProgram": "Contents/MacOS/Agent"], "Applications/Suite/Sync.app/Contents/Library/LaunchAgents/a.plist")
+        try write(["Label": "com.example.script", "ProgramArguments": ["/bin/sh", "-c", "x"]], "Applications/Odd.app/Contents/Library/LaunchAgents/b.plist")
+        try write(["Label": "com.example.daemon", "BundleProgram": "Contents/MacOS/D"], "Applications/Odd.app/Contents/Library/LaunchDaemons/c.plist")
+
+        let user = ["com.example.on": true, "com.example.off": false, "com.example.agent": true, "com.example.script": true]
+        let items = try Collectors.appItems(env, user: user, system: ["com.example.daemon": true])
+        XCTAssertEqual(items.map(\.label), ["com.example.on", "com.example.script", "com.example.daemon", "com.example.agent"])
+        XCTAssertEqual(items.map(\.name), ["Notes", "Odd", "Odd", "Sync"])
+        XCTAssertEqual(items.map(\.launch), [.plain, .command, .plain, .plain])
+        XCTAssertEqual(items[3].program, env.root.path + "/Applications/Suite/Sync.app/Contents/MacOS/Agent")
+        XCTAssertTrue(items.allSatisfy { Removal.openCommands(for: $0) == nil && !$0.category.removable })
+        XCTAssertEqual(Severity.of(Change(date: Date(), kind: .added, item: items[1]), knownTeams: []), .high)
+
+        // Another item with a label that is already in use must not take the place of the first one.
+        try write(["Label": "com.example.script", "BundleProgram": "Contents/MacOS/X"], "Applications/Zoo.app/Contents/Library/LaunchAgents/b.plist")
+        try write(["Label": "com.example.script", "BundleProgram": "Contents/MacOS/X"], "Applications/Zoo.app/Contents/Library/LaunchDaemons/b.plist")
+        let same = try Collectors.appItems(env, user: user, system: ["com.example.script": true]).filter { $0.label == "com.example.script" }
+        XCTAssertEqual(same.count, 3)
+        XCTAssertEqual(Set(same.map(\.id)).count, 3)
+    }
+
+    func testLaunchctlTellsWhatIsOn() throws {
+        let new = "\n\tdisabled services = {\n\t\t\"com.example.a\" => enabled\n\t\t\"com.example.b\" => disabled\n\t}\n"
+        XCTAssertEqual(try Collectors.parseEnabled(new), ["com.example.a": true, "com.example.b": false])
+        // Older systems answer whether the item is disabled.
+        let old = "disabled services = {\n\t\"com.example.a\" => false\n\t\"com.example.b\" => true\n}"
+        XCTAssertEqual(try Collectors.parseEnabled(old), ["com.example.a": true, "com.example.b": false])
+        XCTAssertEqual(try Collectors.parseEnabled("disabled services = {\n}"), [:])
+        XCTAssertThrowsError(try Collectors.parseEnabled("Could not find domain"))
+        XCTAssertThrowsError(try Collectors.parseEnabled("disabled services = {\n\t\"com.example.a\" => maybe\n}"))
+        XCTAssertEqual(try Collectors.parseEnabled("disabled services = {\n\t\"odd\" => name\" => enabled\n}"), ["odd\" => name": true])
+        XCTAssertThrowsError(try Collectors.parseEnabled("disabled services = {\n\t\"com.example\n.a\" => enabled\n}"))
+    }
 }

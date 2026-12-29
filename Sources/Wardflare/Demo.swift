@@ -25,6 +25,7 @@ enum Demo {
         let menu = agent(.launchAgentSystem, "com.northwind.menu", "/Applications/Northwind Sync.app/Contents/MacOS/Menu", northwind)
         _ = agent(.launchDaemon, "com.northwind.sync.daemon", "/Library/PrivilegedHelperTools/com.northwind.sync.helper", northwind)
         _ = agent(.launchDaemon, "com.harboraudio.driver.loader", "/Library/Audio/Plug-Ins/HAL/Harbor.driver/Contents/MacOS/Loader", harbor)
+        _ = agent(.appItem, "Harbor", "/Applications/Harbor.app/Contents/Library/LoginItems/Harbor Launcher.app", harbor)
         add(Item(category: .helper, key: "h", name: "com.northwind.sync.helper", path: "/Library/PrivilegedHelperTools/com.northwind.sync.helper"), northwind)
         add(Item(category: .systemExtension, key: "s", name: "com.harboraudio.driver", detail: "Team T4M9ZC6PRA"))
 

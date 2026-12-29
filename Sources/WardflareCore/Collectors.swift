@@ -78,6 +78,7 @@ struct Collector {
 enum Collectors {
     static let all: [Collector] = [
         Collector(id: "launch", categories: [.launchAgentUser, .launchAgentSystem, .launchDaemon], collect: launchItems),
+        Collector(id: "app items", categories: [.appItem], collect: appItems),
         Collector(id: "named", categories: [.helper, .authPlugin, .kernelExtension], collect: namedItems),
         Collector(id: "files", categories: [.shellFile, .sshKeys, .hosts], collect: files),
         Collector(id: "cron", categories: [.cron], collect: cron),
@@ -127,6 +128,78 @@ enum Collectors {
             }
         }
         return items
+    }
+
+    /// Startup items that live inside an app and are switched on through macOS's newer login item system. An app
+    /// that registers itself instead of a part of itself leaves no trace that can be read without root.
+    static func appItems(_ env: Environment) throws -> [Item] {
+        guard env.runCommands else { return [] }
+        func enabled(_ domain: String) throws -> [String: Bool] {
+            try parseEnabled(Shell.run("/bin/launchctl", ["print-disabled", domain]).output)
+        }
+        return try appItems(env, user: enabled("gui/\(getuid())"), system: enabled("system"))
+    }
+
+    static func appItems(_ env: Environment, user: [String: Bool], system: [String: Bool]) throws -> [Item] {
+        var items: [Item] = []
+        for app in try apps(in: env.system("Applications")) + apps(in: env.home.appendingPathComponent("Applications")) {
+            let name = app.deletingPathExtension().lastPathComponent
+            func contents(_ folder: String) -> [URL] {
+                let url = app.appendingPathComponent("Contents/Library/" + folder)
+                return ((try? visibleNames(in: url)) ?? []).map(url.appendingPathComponent)
+            }
+            for helper in contents("LoginItems") {
+                guard let info = NSDictionary(contentsOf: helper.appendingPathComponent("Contents/Info.plist")),
+                      let label = info["CFBundleIdentifier"] as? String, user[label] == true else { continue }
+                items.append(appItem(label, name, at: helper, from: ["Label": label, "Program": helper.path]))
+            }
+            for (folder, enabled) in [("LaunchAgents", user), ("LaunchDaemons", system)] {
+                for file in contents(folder) where file.pathExtension == "plist" {
+                    guard var plist = NSDictionary(contentsOf: file) as? [String: Any],
+                          let label = plist["Label"] as? String, enabled[label] == true else { continue }
+                    if let program = plist["BundleProgram"] as? String { plist["Program"] = app.appendingPathComponent(program).path }
+                    var item = appItem(label, name, at: file, from: plist)
+                    if let data = try? Data(contentsOf: file) { item.fingerprint = digest(data) }
+                    items.append(item)
+                }
+            }
+        }
+        return items
+    }
+
+    private static func appItem(_ label: String, _ app: String, at file: URL, from plist: [String: Any]) -> Item {
+        // Two apps, or an agent and a daemon of one app, can use the same label.
+        var item = Item(category: .appItem, key: label + "|" + file.path, name: app, path: file.path)
+        describe(&item, from: plist)
+        return item
+    }
+
+    /// Apps in the folder and one level down, where suites keep theirs.
+    private static func apps(in folder: URL) throws -> [URL] {
+        try visibleNames(in: folder).flatMap { name -> [URL] in
+            let url = folder.appendingPathComponent(name)
+            if name.hasSuffix(".app") { return [url] }
+            return ((try? visibleNames(in: url)) ?? []).filter { $0.hasSuffix(".app") }.map(url.appendingPathComponent)
+        }
+    }
+
+    /// Lines look like `"com.example.helper" => enabled`. Older systems say `false` for the same: not disabled.
+    static func parseEnabled(_ output: String) throws -> [String: Bool] {
+        guard output.contains("disabled services = {") else { throw ShellError(message: "launchctl: \(output.prefix(80))") }
+        var states: [String: Bool] = [:]
+        for line in output.split(separator: "\n") {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("\"") else { continue }
+            // Apps choose their labels, so a label can contain the separator too. The state is after the last one.
+            let separator = line.range(of: "\" => ", options: .backwards)
+            let label = separator.map { String(line[..<$0.lowerBound].dropFirst()) } ?? ""
+            switch separator.map({ line[$0.upperBound...] }) {
+            case "enabled", "false": states[label] = true
+            case "disabled", "true": states[label] = false
+            default: throw ShellError(message: "launchctl: \(line.prefix(80))")
+            }
+        }
+        return states
     }
 
     private static func describe(_ item: inout Item, from plist: [String: Any]) {

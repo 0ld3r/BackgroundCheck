@@ -51,6 +51,8 @@ public enum Signature {
         for prefix in ["Developer ID Application: ", "Apple Development: ", "Apple Distribution: "] where name.hasPrefix(prefix) {
             name.removeFirst(prefix.count)
         }
+        // Apple signs what the App Store sells. The certificate doesn't name the developer, only the team does.
+        if name == "Apple Mac OS Application Signing" { name = "App Store" }
         if !team.isEmpty, name.hasSuffix(" (\(team))") { name.removeLast(team.count + 3) }
         return .developer(name: clean(name), team: team)
     }

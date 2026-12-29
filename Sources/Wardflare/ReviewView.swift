@@ -158,6 +158,7 @@ func explanation(_ category: WardflareCore.Category) -> String {
     switch category {
     case .launchAgentUser, .launchAgentSystem: return "Starts by itself when you log in."
     case .launchDaemon: return "Starts with the Mac, before anyone logs in, usually with administrator rights."
+    case .appItem: return "Part of an app that starts by itself. The app or System Settings can switch it off."
     case .helper: return "Lets an app do things that need administrator rights."
     case .authPlugin: return "Takes part in logging in to this Mac."
     case .kernelExtension: return "Runs inside the macOS kernel, with access to everything."
@@ -176,7 +177,7 @@ func explanation(_ category: WardflareCore.Category) -> String {
 func settingsPane(_ item: Item) -> String? {
     switch item.category {
     case .profile: return "com.apple.Profiles-Settings.extension"
-    case .systemExtension: return "com.apple.LoginItems-Settings.extension"
+    case .systemExtension, .appItem: return "com.apple.LoginItems-Settings.extension"
     case .setting:
         switch item.name {
         case "FileVault", "Gatekeeper": return "com.apple.settings.PrivacySecurity.extension"

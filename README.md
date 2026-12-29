@@ -88,7 +88,7 @@ Uninstalling doesn't bring back startup items you removed. They stay in the Tras
 ## What it watches
 
 <table>
-<tr><td><b>Startup</b></td><td>Launch agents and daemons, privileged helpers, login plug-ins, kernel and system extensions</td></tr>
+<tr><td><b>Startup</b></td><td>Launch agents and daemons, startup items inside apps, privileged helpers, login plug-ins, kernel and system extensions</td></tr>
 <tr><td><b>Extensions</b></td><td>Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Firefox, Safari</td></tr>
 <tr><td><b>Security</b></td><td>FileVault, Firewall, System Integrity Protection, Gatekeeper, automatic updates, Remote Login, Screen Sharing, File Sharing</td></tr>
 <tr><td><b>Files</b></td><td>Shell startup files, crontab, SSH authorized keys, <code>/etc/hosts</code></td></tr>
@@ -106,7 +106,7 @@ The first check records what is already on your Mac without raising alerts. Afte
 <summary><b>What it doesn't see</b></summary>
 <br>
 
-- Apps that use the newer "Open at Login" mechanism. macOS lists those in System Settings → General → Login Items & Extensions and notifies you about them itself.
+- Apps that open themselves at login through macOS's newer login item system, and apps outside the Applications folders. Wardflare sees the helpers and agents an app keeps inside itself, but not an app that registers itself as a whole. macOS lists them all in System Settings → General → Login Items & Extensions and notifies you about new ones itself.
 - Browser extensions loaded unpacked in developer mode, and the parts Chrome and Edge install for themselves and hide from their own extension list.
 - New versions of an extension that ask for nothing more, or of a program from the same developer.
 - Permissions a browser extension asks for while it is running, and those of older Safari app extensions and content blockers.

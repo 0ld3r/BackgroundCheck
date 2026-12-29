@@ -16,12 +16,12 @@ public enum WatchGroup: String, Codable, CaseIterable, Sendable {
 }
 
 public enum Category: String, Codable, CaseIterable, Sendable {
-    case launchAgentUser, launchAgentSystem, launchDaemon, helper, authPlugin, kernelExtension
+    case launchAgentUser, launchAgentSystem, launchDaemon, appItem, helper, authPlugin, kernelExtension
     case systemExtension, cron, shellFile, sshKeys, hosts, profile, browserExtension, setting
 
     public var group: WatchGroup {
         switch self {
-        case .launchAgentUser, .launchAgentSystem, .launchDaemon, .helper, .authPlugin,
+        case .launchAgentUser, .launchAgentSystem, .launchDaemon, .appItem, .helper, .authPlugin,
              .kernelExtension, .systemExtension:
             return .startup
         case .cron, .shellFile, .sshKeys, .hosts: return .files
@@ -37,6 +37,7 @@ public enum Category: String, Codable, CaseIterable, Sendable {
         case .launchAgentUser: return "Launch agents (user)"
         case .launchAgentSystem: return "Launch agents (all users)"
         case .launchDaemon: return "Launch daemons"
+        case .appItem: return "Started by an app"
         case .helper: return "Privileged helpers"
         case .authPlugin: return "Login plug-ins"
         case .kernelExtension: return "Kernel extensions"
@@ -98,7 +99,7 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     /// The file whose signature tells who made this item, or nil when no single file does.
     public var signedFile: String? {
         switch category {
-        case .launchAgentUser, .launchAgentSystem, .launchDaemon:
+        case .launchAgentUser, .launchAgentSystem, .launchDaemon, .appItem:
             guard let program, program.hasPrefix("/"), launch != .command, launch != .injected else { return nil }
             return program
         case .helper, .authPlugin, .kernelExtension: return path

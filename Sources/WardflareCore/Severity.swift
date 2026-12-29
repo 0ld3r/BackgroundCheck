@@ -31,7 +31,7 @@ public enum Severity: Int, Codable, Comparable, CaseIterable, Sendable {
         switch item.category {
         case .sshKeys, .authPlugin: return .high
         case .profile: return item.id == "profile|mdm" && item.detail == "no" ? .low : .high
-        case .launchAgentUser, .launchAgentSystem, .launchDaemon, .helper, .kernelExtension:
+        case .launchAgentUser, .launchAgentSystem, .launchDaemon, .appItem, .helper, .kernelExtension:
             // A signature covers the program, not what it is told to do or to load.
             if item.launch == .command || item.launch == .injected { return .high }
             if let program = item.program, clean(program) != program { return .high }

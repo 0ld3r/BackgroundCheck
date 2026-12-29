@@ -95,6 +95,7 @@
 "File" = "Tiedosto";
 "Starts by itself when you log in." = "Käynnistyy itsestään, kun kirjaudut sisään.";
 "Starts with the Mac, before anyone logs in, usually with administrator rights." = "Käynnistyy Macin mukana ennen kirjautumista, yleensä pääkäyttäjän oikeuksin.";
+"Part of an app that starts by itself. The app or System Settings can switch it off." = "Sovelluksen osa, joka käynnistyy itsestään. Sen voi kytkeä pois sovelluksesta tai Järjestelmäasetuksista.";
 "Lets an app do things that need administrator rights." = "Antaa sovelluksen tehdä asioita, jotka vaativat pääkäyttäjän oikeudet.";
 "Takes part in logging in to this Mac." = "Osallistuu tälle Macille kirjautumiseen.";
 "Runs inside the macOS kernel, with access to everything." = "Toimii macOS:n ytimessä ja pääsee käsiksi kaikkeen.";
@@ -121,6 +122,7 @@
 "Launch agents (all users)" = "Käynnistysagentit (kaikki käyttäjät)";
 "Launch agents (user)" = "Käynnistysagentit (käyttäjä)";
 "Launch daemons" = "Taustapalvelut";
+"Started by an app" = "Sovellusten käynnistämät";
 "Login plug-ins" = "Kirjautumisliitännäiset";
 "Privileged helpers" = "Pääkäyttäjän apuohjelmat";
 "Profiles" = "Profiilit";
