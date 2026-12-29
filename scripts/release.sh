@@ -36,9 +36,9 @@ swift test
 ./scripts/build-app.sh
 
 # The binary must not carry paths from the machine that built it.
-# grep has to read to the end: with -q it closes the pipe early and the match is lost.
-if strings -a "$APP/Contents/MacOS/BackgroundCheck" | grep -c "$HOME" >/dev/null; then
-  fail "the binary contains paths from this Mac"
+# Read as it is: strings skips the symbol table, which is where they end up.
+if grep -rqa "$HOME" "$APP"; then
+  fail "the app contains paths from this Mac"
 fi
 
 notarize() {
