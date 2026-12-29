@@ -261,7 +261,8 @@ enum Collectors {
         func children(_ node: [String: Any]) -> [[String: Any]] { node["_items"] as? [[String: Any]] ?? [] }
         return root.flatMap(children).flatMap(children).compactMap { profile in
             guard let id = profile["spconfigprofile_profile_identifier"] as? String else { return nil }
-            return Item(category: .profile, key: id, name: profile["_name"] as? String ?? id, detail: id)
+            // The prefix keeps a profile from passing itself off as the enrollment item.
+            return Item(category: .profile, key: "id:" + id, name: profile["_name"] as? String ?? id, detail: id)
         }
     }
 

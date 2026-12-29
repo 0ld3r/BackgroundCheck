@@ -338,6 +338,23 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(engine.check().changes.map(\.item.name), ["b"])
     }
 
+    func testNewsIsNotSwallowedWhenASnapshotPredatesTheCollectorList() throws {
+        let profile = env.home.appendingPathComponent("Library/Application Support/Firefox/Profiles/x.default")
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        let list = profile.appendingPathComponent("extensions.json")
+        try Data("{\"addons\":[]}".utf8).write(to: list)
+        let engine = engine()
+        _ = engine.check()
+        var saved = try XCTUnwrap(engine.store.loadSnapshot())
+        saved.collectors = []
+        engine.store.save(saved)
+
+        try Data("{".utf8).write(to: list)
+        XCTAssertEqual(engine.check().failures.map(\.group), [.browsers])
+        try Data(#"{"addons":[{"id":"new","type":"extension","location":"app-profile"}]}"#.utf8).write(to: list)
+        XCTAssertEqual(engine.check().changes.map(\.item.name), ["new"])
+    }
+
     func testSettingsOfASwitchedOffGroupRaiseNothing() {
         var snapshot = Snapshot()
         let firewall = Item(category: .setting, key: "Firewall", name: "Firewall", detail: "off", fingerprint: "off")
@@ -361,6 +378,13 @@ final class CoreTests: XCTestCase {
         let xml = try PropertyListSerialization.data(fromPropertyList: report, format: .xml, options: 0)
         XCTAssertEqual(try Collectors.parseProfiles(String(decoding: xml, as: UTF8.self)).map(\.name), ["Work"])
         XCTAssertThrowsError(try Collectors.parseProfiles("nope"))
+
+        let imposter: [String: Any] = ["_name": "x", "spconfigprofile_profile_identifier": "mdm"]
+        let fake: [[String: Any]] = [["_items": [["_name": "device", "_items": [imposter]]]]]
+        let item = try XCTUnwrap(Collectors.parseProfiles(String(decoding: PropertyListSerialization.data(
+            fromPropertyList: fake, format: .xml, options: 0), as: UTF8.self)).first)
+        XCTAssertNotEqual(item.id, try Collectors.parseEnrollment("MDM enrollment: No").id)
+        XCTAssertEqual(Severity.of(Change(date: Date(), kind: .added, item: item), knownTeams: []), .high)
     }
 
     func testADamagedFileIsSetAside() throws {

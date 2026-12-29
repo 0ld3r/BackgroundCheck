@@ -29,7 +29,11 @@ public final class Engine: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         let preferences = store.loadPreferences()
-        let old = store.loadSnapshot()
+        var old = store.loadSnapshot()
+        if let saved = old, saved.collectors.isEmpty {
+            // Saved before collectors were listed: whatever covers its categories has worked before.
+            old?.collectors = Set(Collectors.all.filter { saved.categories.isSuperset(of: $0.categories) }.map(\.id))
+        }
         var next = Snapshot()
         var failures: [CheckFailure] = []
         var firstSeen: [Item] = []
@@ -53,7 +57,7 @@ public final class Engine: @unchecked Sendable {
                 for item in items { next.items[item.id] = item }
                 next.categories.formUnion(active)
                 next.collectors.insert(collector.id)
-                if let old, !old.collectors.isEmpty, !old.collectors.contains(collector.id) { firstSeen += items }
+                if let old, !old.collectors.contains(collector.id) { firstSeen += items }
             } catch {
                 failures.append(CheckFailure(group: collector.categories[0].group, message: (error as? ShellError)?.message ?? "\(error)"))
                 carryOver(active)

@@ -30,7 +30,7 @@ public enum Severity: Int, Codable, Comparable, CaseIterable, Sendable {
         if change.kind == .removed { return .low }
         switch item.category {
         case .sshKeys, .authPlugin: return .high
-        case .profile: return item.detail.hasPrefix("no") && item.id.hasSuffix("|mdm") ? .low : .high
+        case .profile: return item.id == "profile|mdm" && item.detail == "no" ? .low : .high
         case .launchAgentUser, .launchAgentSystem, .launchDaemon, .helper, .kernelExtension:
             // A signature covers the program, not what it is told to do or to load.
             if item.launch == .command || item.launch == .injected { return .high }
