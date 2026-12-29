@@ -20,7 +20,7 @@ fail() { echo "error: $*" >&2; exit 1; }
 
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
 APP="build/BackgroundCheck.app"
-ZIP="dist/BackgroundCheck-$VERSION.zip"
+DMG="dist/BackgroundCheck-$VERSION.dmg"
 
 if [ -z "$DRY_RUN" ]; then
   [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
@@ -41,30 +41,42 @@ if strings -a "$APP/Contents/MacOS/BackgroundCheck" | grep -c "$HOME" >/dev/null
   fail "the binary contains paths from this Mac"
 fi
 
-rm -rf dist
-mkdir -p dist
-ditto -c -k --keepParent "$APP" "$ZIP"
-
-if [ -z "$DRY_RUN" ]; then
+notarize() {
   # A rejected submission can still exit with 0, so the status is read from the result.
-  xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait --output-format json > dist/notary.json
+  xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait --output-format json > dist/notary.json
   STATUS=$(plutil -extract status raw dist/notary.json)
   if [ "$STATUS" != "Accepted" ]; then
     xcrun notarytool log "$(plutil -extract id raw dist/notary.json)" --keychain-profile "$PROFILE" || true
-    fail "notarization ended with status $STATUS"
+    fail "notarization of $1 ended with status $STATUS"
   fi
-  # A zip can't hold the ticket itself: staple the app, then pack it again.
+}
+
+rm -rf dist
+mkdir -p dist
+
+if [ -z "$DRY_RUN" ]; then
+  # The app gets a ticket of its own, so it opens without a network connection after it has been
+  # copied out of the disk image.
+  ditto -c -k --keepParent "$APP" dist/app.zip
+  notarize dist/app.zip
+  rm dist/app.zip
   xcrun stapler staple "$APP"
-  xcrun stapler validate "$APP"
   spctl --assess --type execute --verbose=2 "$APP"
-  rm "$ZIP"
-  ditto -c -k --keepParent "$APP" "$ZIP"
 fi
 
-SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
-echo "$SHA  $(basename "$ZIP")" > "$ZIP.sha256"
+./scripts/make-dmg.sh "$APP" "$DMG"
+
+if [ -z "$DRY_RUN" ]; then
+  codesign --timestamp --sign "$SIGN_ID" "$DMG"
+  notarize "$DMG"
+  xcrun stapler staple "$DMG"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+fi
+
+SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
+echo "$SHA  $(basename "$DMG")" > "$DMG.sha256"
 echo
-echo "$ZIP"
+echo "$DMG"
 echo "sha256 $SHA"
 
 if [ -n "$DRY_RUN" ]; then
@@ -82,6 +94,6 @@ cat <<NEXT
 
 To publish:
   git tag v$VERSION && git push origin main v$VERSION
-  gh release create v$VERSION "$ZIP" "$ZIP.sha256" --title "BackgroundCheck $VERSION" --generate-notes
+  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "BackgroundCheck $VERSION" --generate-notes
   git -C "$TAP" commit -am "backgroundcheck $VERSION" && git -C "$TAP" push
 NEXT
