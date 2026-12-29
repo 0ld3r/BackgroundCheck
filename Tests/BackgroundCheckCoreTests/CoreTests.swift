@@ -189,16 +189,32 @@ final class CoreTests: XCTestCase {
 
     func testEngineRatesChangesAndListsTheMostSevereFirst() throws {
         let engine = engine()
+        let url = try agent("com.example.old")
         _ = engine.check()
-        _ = try agent("com.example.apple", program: "/usr/bin/true")
+        try FileManager.default.removeItem(at: url)
         let script = temp.appendingPathComponent("run.sh")
         try Data("#!/bin/sh".utf8).write(to: script)
         _ = try agent("com.example.script", program: script.path)
-        let result = engine.check()
-        let severity = Dictionary(uniqueKeysWithValues: result.changes.map { ($0.item.name, $0.severity) })
-        XCTAssertEqual(severity, ["com.example.apple": .low, "com.example.script": .high])
-        let notes = Attention.notes(snapshot: result.snapshot, changes: result.changes, preferences: Preferences(), lastCheck: Date())
-        XCTAssertEqual(notes.map(\.severity), [.high, .low])
+        let changes = engine.check().changes
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: changes.map { ($0.item.name, $0.severity) }),
+                       ["com.example.old": .low, "com.example.script": .high])
+
+        let items = [Severity.low, .high, .medium].map { level in
+            Change(date: Date(), kind: .added, item: Item(category: .cron, key: level.title, name: level.title), severity: level)
+        }
+        let notes = Attention.notes(snapshot: nil, changes: items, preferences: Preferences(), lastCheck: Date())
+        XCTAssertEqual(notes.map(\.severity), [.high, .medium, .low])
+    }
+
+    func testAProgramThatCannotBeReadIsNotTheSameAsAMissingOne() throws {
+        let folder = temp.appendingPathComponent("locked")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let program = folder.appendingPathComponent("tool")
+        XCTAssertEqual(Signature.signer(ofFileAt: program.path), .unknown)
+        try Data("#!/bin/sh".utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        XCTAssertEqual(Signature.signer(ofFileAt: program.path), .unreadable)
     }
 
     func testSystemToolsAndInjectedCodeAreNotTrustedForTheirSignature() throws {
@@ -215,7 +231,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try item(["ProgramArguments": ["/opt/homebrew/bin/python3.12", "x.py"]]).launch, .command)
         XCTAssertEqual(try item(["Program": "/usr/bin/true", "EnvironmentVariables": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]]).launch, .injected)
         XCTAssertEqual(try item(["ProgramArguments": ["/Applications/A.app/Contents/MacOS/A", "--wake"]]).launch, .customized)
-        XCTAssertEqual(try item(["Program": "/usr/bin/true"]).signer, .apple)
+        XCTAssertEqual(try item(["Program": "/usr/bin/tee", "WorkingDirectory": "/tmp"]).launch, .command)
+        XCTAssertEqual(Signature.signer(ofFileAt: "/usr/bin/true"), .apple)
 
         XCTAssertEqual(try item(["Program": "/bin/sh", "StandardInPath": "/tmp/script"]).launch, .command)
         XCTAssertEqual(try item(["Program": "/usr/bin/tee", "StandardInPath": "/tmp/script"]).launch, .command)

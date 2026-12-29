@@ -8,8 +8,10 @@ public enum Signer: Codable, Hashable, Sendable {
     case adHoc
     case unsigned
     case invalid
-    /// The file is missing or can't be read.
+    /// The file is missing.
     case unknown
+    /// The file is there but its signature can't be read.
+    case unreadable
 
     /// A renamed company with the same team is still the same signer.
     func isSame(as other: Signer) -> Bool {
@@ -22,13 +24,14 @@ public enum Signature {
     /// Reads the signature of the file at `path` and checks that it is intact. Resources inside
     /// large bundles are not re-hashed, which keeps this fast enough to run for a whole list.
     public static func signer(ofFileAt path: String) -> Signer {
-        guard FileManager.default.fileExists(atPath: path) else { return .unknown }
+        var status = stat()
+        guard stat(path, &status) == 0 else { return errno == ENOENT || errno == ENOTDIR ? .unknown : .unreadable }
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess,
-              let code else { return .unknown }
+              let code else { return .unreadable }
         var information: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
-              let info = information as? [String: Any] else { return .unknown }
+              let info = information as? [String: Any] else { return .unreadable }
         guard info[kSecCodeInfoIdentifier as String] != nil else { return .unsigned }
         let valid = SecStaticCodeCheckValidityWithErrors(
             code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), nil, nil)

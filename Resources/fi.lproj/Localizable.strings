@@ -62,6 +62,7 @@
 "Settings" = "Asetukset";
 "Show folder" = "Näytä kansio";
 "Show in Finder" = "Näytä Finderissa";
+"Signature can't be checked" = "Allekirjoitusta ei voi tarkistaa";
 "Signature is broken" = "Allekirjoitus on rikki";
 "Signed locally, no developer identity" = "Allekirjoitettu paikallisesti, ei kehittäjän tunnistetta";
 "Startup" = "Käynnistys";

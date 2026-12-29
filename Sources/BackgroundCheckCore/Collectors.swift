@@ -125,15 +125,16 @@ enum Collectors {
         if customized { item.detail = clean(([program] + command.dropFirst()).joined(separator: " ")) }
         if environment.keys.contains(where: loadsCode) {
             item.launch = .injected
-        } else if isInterpreter(program) || (isSystemTool(program) && customized) {
+        } else if isInterpreter(program) || isSystemTool(program) {
             item.launch = .command
         } else {
             item.launch = customized ? .customized : .plain
         }
         if let file = item.signedFile {
             let signer = Signature.signer(ofFileAt: file)
-            if signer == .apple, !isSystemTool(file), !isInAppleLocation(file) {
-                // Apple's tools don't live here: a copy, possibly renamed to hide what it is.
+            if signer == .apple, !file.lowercased().hasPrefix("/library/apple/") {
+                // Apple's own programs start from its protected folders. This is a copy of one,
+                // possibly renamed to hide what it is.
                 item.launch = .command
             } else {
                 item.signer = signer
@@ -155,22 +156,20 @@ enum Collectors {
         }
     }
 
-    /// Tools that ship with macOS do what their arguments say, whatever those are.
+    /// Tools that ship with macOS do what they are told, and there are too many ways to tell them
+    /// (arguments, input files, sockets, a working directory) to sort the harmless uses from the rest.
     static func isSystemTool(_ program: String) -> Bool {
         paths(program).contains { path in
             ["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/libexec/", "/system/"].contains(where: path.hasPrefix)
         }
     }
 
-    private static func isInAppleLocation(_ program: String) -> Bool {
-        paths(program).allSatisfy { $0.hasPrefix("/applications/") || $0.hasPrefix("/library/apple/") }
-    }
-
-    /// Environment variables that make a program load or run something else.
+    /// Environment variables known to make a program load or run something else. Any other variable
+    /// still keeps the item from rating low.
     static func loadsCode(_ variable: String) -> Bool {
         let name = variable.uppercased()
-        return ["DYLD_", "PYTHON", "PERL5", "RUBY"].contains(where: name.hasPrefix)
-            || ["BASH_ENV", "ENV", "ZDOTDIR", "NODE_OPTIONS", "ELECTRON_RUN_AS_NODE", "JAVA_TOOL_OPTIONS"].contains(name)
+        return ["DYLD_", "PYTHON", "PERL", "RUBY", "NODE_", "ELECTRON_", "LUA_", "PHP"].contains(where: name.hasPrefix)
+            || ["BASH_ENV", "ENV", "ZDOTDIR"].contains(name) || (name.contains("JAVA") || name.contains("JDK")) && name.contains("OPTIONS")
     }
 
     static func namedItems(_ env: Environment) -> [Item] {

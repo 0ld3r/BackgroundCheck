@@ -140,6 +140,7 @@ func signerText(_ signer: Signer?) -> (text: String, warning: Bool)? {
     case .adHoc: return (L("Signed locally, no developer identity"), true)
     case .unsigned: return (L("Not signed"), true)
     case .invalid: return (L("Signature is broken"), true)
+    case .unreadable: return (L("Signature can't be checked"), true)
     case .unknown, nil: return nil
     }
 }
