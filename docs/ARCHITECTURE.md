@@ -8,7 +8,7 @@ Wardflare compares what is on the Mac now with what was there at the last check,
 
 | File | What it does |
 |---|---|
-| `Collectors.swift` | One collector per source: launch items, helpers, shell files, cron, profiles, browsers, security settings |
+| `Collectors.swift` | One collector per source: launch items, startup items inside apps, helpers, shell files, cron, profiles, browsers, security settings |
 | `Access.swift` | What a browser extension may use, and what an update adds to it |
 | `Signature.swift` | Reads who signed a program and whether the signature is intact |
 | `Engine.swift` | Runs the collectors, compares the result with the last one, and decides what needs attention |
@@ -60,7 +60,7 @@ A file that can't be read is moved aside as `*.damaged.json` instead of being ov
 
 ## Security decisions
 
-**Nothing runs as root.** Some things are therefore out of reach, and the app says so when a check fails. To remove an item from `/Library`, the app asks Finder to do it, and Finder asks for the password.
+**Nothing runs as root.** Some things are therefore out of reach, such as macOS's own list of login items, and the app says so when a check fails. To remove an item from `/Library`, the app asks Finder to do it, and Finder asks for the password. If you can't write to the folder the app is in, Sparkle has macOS ask for an administrator's password to install an update.
 
 **Names and paths are untrusted.** They come from files other software wrote. Text goes through `clean()` before it is shown, and commands get their arguments as a list, never through a shell.
 
@@ -82,6 +82,6 @@ What the tests can't cover is the permission prompt for notifications, the passw
 
 ## Releases
 
-A release starts with `gh workflow run test.yml`, which tests the commit on every system. `scripts/release.sh` stops if that run hasn't passed. It then runs the tests here, builds for both architectures, signs the app, has it notarized by Apple and packs it into a disk image, which is signed and notarized too. It also writes and signs `appcast.xml`, the list of versions that installed copies read from the latest release. It publishes nothing: at the end it prints the commands that do. `--dry-run` goes through the same steps without the certificate.
+A release starts with `gh workflow run test.yml`, which tests the commit on every system. `scripts/release.sh` stops if that run hasn't passed. It then runs the tests here, builds for both architectures, signs the app, has it notarized by Apple and packs it into a disk image, which is signed and notarized too. It also writes `appcast.xml`, the list of versions that installed copies read from the latest release, with the signature of the disk image. It publishes nothing: at the end it prints the commands that do. `--dry-run` goes through the same steps without the certificate.
 
 Version numbers follow [Semantic Versioning](https://semver.org). The release notes are the version's section in [CHANGELOG.md](../CHANGELOG.md).

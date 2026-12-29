@@ -16,7 +16,7 @@
 
 </div>
 
-Wardflare sits in the menu bar and tells you when an app installs something that starts by itself, when a browser gets a new extension, or when a security setting changes. If you don't want a startup item, you can move it to the Trash from the list.
+Wardflare sits in the menu bar and tells you when an app installs something that starts by itself, when a browser gets a new extension or an extension asks for more access, or when a security setting changes. If you don't want a startup item, you can move it to the Trash from the list.
 
 > [!NOTE]
 > This is not an antivirus. It doesn't scan files, block anything or decide what is malicious. It shows what is there and what changed, and the judgement is yours.
@@ -24,7 +24,7 @@ Wardflare sits in the menu bar and tells you when an app installs something that
 ## Features
 
 <table>
-<tr><td><img src="docs/icons/startup.svg" width="40" alt=""></td><td><b>Startup items</b><br>New launch agents, daemons and helpers, noticed within seconds</td><td><img src="docs/icons/extensions.svg" width="40" alt=""></td><td><b>Browser extensions</b><br>Eight browsers, listed by profile</td></tr>
+<tr><td><img src="docs/icons/startup.svg" width="40" alt=""></td><td><b>Startup items</b><br>New launch agents, daemons and helpers, most within seconds</td><td><img src="docs/icons/extensions.svg" width="40" alt=""></td><td><b>Browser extensions</b><br>Eight browsers, and updates that ask for more</td></tr>
 <tr><td><img src="docs/icons/security.svg" width="40" alt=""></td><td><b>Security settings</b><br>FileVault, Firewall, Gatekeeper and seven more</td><td><img src="docs/icons/files.svg" width="40" alt=""></td><td><b>Sensitive files</b><br>Shell startup files, cron, SSH keys, hosts</td></tr>
 <tr><td><img src="docs/icons/signer.svg" width="40" alt=""></td><td><b>Who made it</b><br>The developer who signed each program</td><td><img src="docs/icons/priority.svg" width="40" alt=""></td><td><b>Priorities</b><br>What matters most is listed first</td></tr>
 <tr><td><img src="docs/icons/undo.svg" width="40" alt=""></td><td><b>Reversible</b><br>Removed items go to the Trash</td><td><img src="docs/icons/private.svg" width="40" alt=""></td><td><b>Stays on your Mac</b><br>No account, no analytics</td></tr>
@@ -105,7 +105,7 @@ The first check records what is already on your Mac without raising alerts. Afte
 <summary><b>What it doesn't see</b></summary>
 <br>
 
-- Apps that open themselves at login through macOS's newer login item system, and apps outside the Applications folders. Wardflare sees the helpers and agents an app keeps inside itself, but not an app that registers itself as a whole. macOS lists them all in System Settings → General → Login Items & Extensions and notifies you about new ones itself.
+- Apps that open themselves at login through macOS's newer login item system, and apps outside the Applications folders or more than one folder deep in them. Wardflare sees the helpers and agents an app keeps inside itself, but not an app that registers itself as a whole. macOS lists them all in System Settings → General → Login Items & Extensions and notifies you about new ones itself.
 - Browser extensions loaded unpacked in developer mode, and the parts Chrome and Edge install for themselves and hide from their own extension list.
 - New versions of an extension that ask for nothing more, or of a program from the same developer.
 - Permissions a browser extension asks for while it is running, and those of older Safari app extensions and content blockers.
@@ -128,7 +128,7 @@ In Settings you choose which of these send a notification. The priority says how
 
 ## Reviewing
 
-Whatever is new or needs attention is listed at the top of the window and in the menu. *Start review* goes through the list one item at a time: what it does, who signed it and which file it belongs to. Keep it, remove it or leave it for later. You are asked again if its startup file, its signer or the setting changes, or if it goes away and comes back. What rates high stays on the list until you decide, the rest for a week.
+Whatever is new or needs attention is listed at the top of the window and in the menu. *Start review* goes through the list one item at a time: what it does, who signed it and which file it belongs to. Keep it, remove it or leave it for later. You are asked again if its startup file, its signer or the setting changes, if an extension asks for more, or if it goes away and comes back. What rates high stays on the list until you decide, the rest for a week.
 
 <p align="center">
 <img src="docs/screenshots/review.png" width="60%" alt="One new startup item with its program, signer and file, and buttons to keep or remove it">
@@ -139,6 +139,8 @@ Whatever is new or needs attention is listed at the top of the window and in the
 **Startup items** go to the Trash, so you can put them back. A launch agent is also stopped. A daemon keeps running until the next restart.
 
 For items outside your home folder, Finder does the move. macOS asks once whether Wardflare may control Finder, and Finder asks for your password. Wardflare never sees the password and has no helper running as root.
+
+**Startup items inside apps** are switched off in the app itself or in System Settings, which the review opens for you.
 
 **Browser extensions** are removed in the browser. In Chrome and its relatives the button opens the extension's page in the right profile. In Firefox and Safari it opens the browser.
 
