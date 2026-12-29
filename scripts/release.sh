@@ -22,9 +22,16 @@ VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resource
 APP="build/BackgroundCheck.app"
 DMG="dist/BackgroundCheck-$VERSION.dmg"
 
+# The version's section in the changelog, without its heading.
+notes() { awk -v heading="## $VERSION " '/^## / { inside = index($0 " ", heading) == 1; next } inside' CHANGELOG.md; }
+
 if [ -z "$DRY_RUN" ]; then
   [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
   ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || fail "v$VERSION is already tagged, raise the version in Info.plist"
+  [ -n "$(notes)" ] || fail "CHANGELOG.md has no section for $VERSION"
+  # Changes are tested on Intel only. The run started by hand covers Apple silicon and every macOS version.
+  [ -n "$(gh run list --workflow test.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" --status success --json databaseId --jq '.[].databaseId')" ] \
+    || fail "test this commit on Apple silicon first: gh workflow run test.yml"
   if [ -z "${SIGN_ID:-}" ]; then
     SIGN_ID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
   fi
@@ -53,6 +60,7 @@ notarize() {
 
 rm -rf dist
 mkdir -p dist
+notes > dist/notes.md
 
 if [ -z "$DRY_RUN" ]; then
   # The app gets a ticket of its own, so it opens without a network connection after it has been
@@ -93,7 +101,7 @@ fi
 cat <<NEXT
 
 To publish:
-  git tag v$VERSION && git push origin main v$VERSION
-  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "BackgroundCheck $VERSION" --generate-notes
+  git tag v$VERSION && git push origin v$VERSION
+  gh release create v$VERSION "$DMG" "$DMG.sha256" --title "BackgroundCheck $VERSION" --notes-file dist/notes.md
   git -C "$TAP" commit -am "backgroundcheck $VERSION" && git -C "$TAP" push
 NEXT

@@ -159,9 +159,11 @@ cd BackgroundCheck
 open build/BackgroundCheck.app
 ```
 
-`swift test` runs the tests.
+[How it works](docs/ARCHITECTURE.md) describes the code and the security decisions behind it.
 
-The interface is in English and Finnish. To add a language, copy `Resources/fi.lproj` to a folder named after your language code, translate the right-hand side, and add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`.
+## Contributing
+
+Found a bug or missing your language? [CONTRIBUTING.md](CONTRIBUTING.md) tells how to report, build and send a change. Report a vulnerability [in private](SECURITY.md). [CHANGELOG.md](CHANGELOG.md) lists what has changed.
 
 ## Support
 

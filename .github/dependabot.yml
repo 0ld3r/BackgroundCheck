@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # The app has no dependencies. This keeps the pinned actions in the test workflow up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
