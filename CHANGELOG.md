@@ -5,6 +5,7 @@ What changed for people who use the app. Versions follow [Semantic Versioning](h
 ## Unreleased
 
 - *Report a bug* in Settings opens the bug report form with your app and macOS versions filled in
+- New logo: four tiles in the shield instead of a puzzle piece
 
 ## 1.0.0 (2026-12-29)
 

@@ -1,10 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// The app's mark: a shield with a puzzle piece, the part that something else added.
+/// The app's mark: a shield with four tiles, one of them turned: something here is not like the rest.
 /// When there is something to review, a dot appears in its upper corner.
 struct Mark: Shape {
     var alert = false
+    var menuBar = false
 
     /// The outlines are drawn on this grid and scaled to where they are used.
     private static let grid = CGSize(width: 413, height: 488)
@@ -26,29 +27,25 @@ struct Mark: Shape {
         return path
     }()
 
-    static let piece: CGPath = {
-        let body = CGPath(roundedRect: CGRect(x: 105, y: 161, width: 187, height: 176), cornerWidth: 22, cornerHeight: 22, transform: nil)
-        let top = CGMutablePath()
-        top.addEllipse(in: CGRect(x: 165, y: 98, width: 72, height: 72))
-        let topNeck = CGMutablePath()
-        topNeck.move(to: CGPoint(x: 160, y: 162))
-        topNeck.addQuadCurve(to: CGPoint(x: 173, y: 146), control: CGPoint(x: 178, y: 160))
-        topNeck.addLine(to: CGPoint(x: 229, y: 146))
-        topNeck.addQuadCurve(to: CGPoint(x: 242, y: 162), control: CGPoint(x: 224, y: 160))
-        topNeck.closeSubpath()
-        let side = CGMutablePath()
-        side.addEllipse(in: CGRect(x: 285, y: 214, width: 72, height: 72))
-        let sideNeck = CGMutablePath()
-        sideNeck.move(to: CGPoint(x: 291, y: 209))
-        sideNeck.addQuadCurve(to: CGPoint(x: 307, y: 222), control: CGPoint(x: 293, y: 227))
-        sideNeck.addLine(to: CGPoint(x: 307, y: 278))
-        sideNeck.addQuadCurve(to: CGPoint(x: 291, y: 291), control: CGPoint(x: 293, y: 273))
-        sideNeck.closeSubpath()
-        return [top, topNeck, side, sideNeck].reduce(body) { $0.union($1) }
-    }()
+    static let tiles = tileGrid(from: CGPoint(x: 98, y: 114), side: 96, gap: 25, radius: 24, turnedSide: 90, turnedRadius: 22)
+
+    /// In the menu bar a tile is six pixels wide. Sharp corners and edges on whole pixels keep the turned one from looking round.
+    private static let menuBarTiles = tileGrid(from: CGPoint(x: 99, y: 137), side: 92, gap: 31, radius: 12, turnedSide: 86, turnedRadius: 4)
+
+    private static func tileGrid(from origin: CGPoint, side: CGFloat, gap: CGFloat, radius: CGFloat, turnedSide: CGFloat, turnedRadius: CGFloat) -> CGPath {
+        let path = CGMutablePath(), step = side + gap
+        for (column, row) in [(0, 0), (1, 0), (0, 1)] as [(CGFloat, CGFloat)] {
+            path.addRoundedRect(in: CGRect(x: origin.x + column * step, y: origin.y + row * step, width: side, height: side),
+                                cornerWidth: radius, cornerHeight: radius)
+        }
+        let turned = CGAffineTransform(translationX: origin.x + step + side / 2, y: origin.y + step + side / 2).rotated(by: .pi / 4)
+        path.addRoundedRect(in: CGRect(x: -turnedSide / 2, y: -turnedSide / 2, width: turnedSide, height: turnedSide),
+                            cornerWidth: turnedRadius, cornerHeight: turnedRadius, transform: turned)
+        return path
+    }
 
     func path(in rect: CGRect) -> Path {
-        var shape = Self.shield.subtracting(Self.piece)
+        var shape = Self.shield.subtracting(menuBar ? Self.menuBarTiles : Self.tiles)
         if alert {
             func dot(_ radius: CGFloat) -> CGPath {
                 CGPath(ellipseIn: CGRect(x: 400 - radius, y: 26 - radius, width: radius * 2, height: radius * 2), transform: nil)
@@ -68,7 +65,7 @@ struct Mark: Shape {
     @MainActor static func menuBarImage(alert: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 17, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.addPath(Mark(alert: alert).path(in: CGRect(x: 0.75, y: 1.5, width: 13.5, height: 16)).cgPath)
+            context.addPath(Mark(alert: alert, menuBar: true).path(in: CGRect(x: 0.75, y: 1.5, width: 13.5, height: 16)).cgPath)
             context.setFillColor(.black)
             context.fillPath()
             return true
@@ -83,8 +80,8 @@ struct AppIcon: View {
         func path(in rect: CGRect) -> Path { Mark.fit(Mark.shield, in: rect) }
     }
 
-    private struct Piece: Shape {
-        func path(in rect: CGRect) -> Path { Mark.fit(Mark.piece, in: rect) }
+    private struct Tiles: Shape {
+        func path(in rect: CGRect) -> Path { Mark.fit(Mark.tiles, in: rect) }
     }
 
     var body: some View {
@@ -101,7 +98,7 @@ struct AppIcon: View {
                     .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.84, blue: 0.98), Color(red: 0.13, green: 0.66, blue: 1.0),
                                                   Color(red: 0.0, green: 0.38, blue: 1.0)], startPoint: .top, endPoint: .bottom))
                     .shadow(color: Color(red: 0.0, green: 0.30, blue: 0.85).opacity(0.35), radius: 16, y: 12)
-                Piece().fill(Color(red: 0.0, green: 0.09, blue: 0.50))
+                Tiles().fill(Color(red: 0.0, green: 0.09, blue: 0.50))
             }
             .frame(width: 607, height: 717)
         }
