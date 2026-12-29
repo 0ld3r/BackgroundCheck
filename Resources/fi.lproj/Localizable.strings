@@ -73,7 +73,6 @@
 "System" = "Järjestelmä";
 "This item cannot be removed from here." = "Tätä kohdetta ei voi poistaa täältä.";
 "This item is a link. Remove it in Finder." = "Kohde on linkki. Poista se Finderissa.";
-"Updates" = "Päivitykset";
 "Version %@ is available" = "Versio %@ on saatavilla";
 "What to watch" = "Mitä seurataan";
 "Yesterday" = "Eilen";
@@ -104,6 +103,11 @@
 "Can change and lock settings on this Mac. Common on a work or school Mac." = "Voi muuttaa ja lukita tämän Macin asetuksia. Tavallinen työpaikan tai koulun Macissa.";
 "May read and change the web pages you visit, depending on what it was allowed to do." = "Voi lukea ja muuttaa sivuja, joilla käyt, sen mukaan mitä sille on sallittu.";
 "This setting is not in its safe state." = "Tämä asetus ei ole turvallisessa tilassa.";
+
+"About" = "Tietoja";
+"License" = "Lisenssi";
+"Privacy" = "Yksityisyys";
+"Version %@" = "Versio %@";
 
 "Browser extensions" = "Selainlaajennukset";
 "Configuration profiles and MDM" = "Määritysprofiilit ja MDM";

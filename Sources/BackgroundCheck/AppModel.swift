@@ -264,6 +264,14 @@ final class AppModel: ObservableObject {
 
     func showDataFolder() { NSWorkspace.shared.open(store.directory) }
 
+    func openProjectPage(_ section: String = "") {
+        if let url = URL(string: "https://github.com/\(Self.repository)\(section)") { NSWorkspace.shared.open(url) }
+    }
+
+    func showLicense() {
+        if let file = Bundle.main.url(forResource: "LICENSE", withExtension: "txt") { NSWorkspace.shared.open(file) }
+    }
+
     // MARK: Updates
 
     /// One request a day to GitHub's public API for the latest release tag. Nothing about this Mac is sent.

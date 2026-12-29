@@ -199,6 +199,28 @@ struct SettingsView: View {
         Card { Toggle(isOn: value) { Text(title).font(.callout) }.toggleStyle(SwitchStyle()) }
     }
 
+    private var about: some View {
+        VStack(spacing: 12) {
+            AppIcon().frame(width: 1024, height: 1024).scaleEffect(84 / 1024).frame(width: 68, height: 68)
+            VStack(spacing: 2) {
+                Text("BackgroundCheck").font(.title3.weight(.semibold))
+                Text(L("Version %@", AppModel.version)).font(.callout).foregroundStyle(.secondary)
+            }
+            if let version = model.availableUpdate {
+                Button(L("Get version %@", version)) { model.openReleasePage() }.buttonStyle(SmallPillButtonStyle())
+            } else {
+                Button(model.updateStatus ?? L("Check now")) { model.checkForUpdate(force: true) }.buttonStyle(SmallPillButtonStyle())
+            }
+            HStack(spacing: 18) {
+                Button("GitHub") { model.openProjectPage() }
+                Button(L("License")) { model.showLicense() }
+                Button(L("Privacy")) { model.openProjectPage("#privacy") }
+            }
+            .buttonStyle(.plain).font(.callout).foregroundStyle(Color.accentColor)
+            Text(verbatim: "Copyright © 2026 0ld3r").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     func preference<T>(_ path: WritableKeyPath<Preferences, T>) -> Binding<T> {
         Binding(get: { model.preferences[keyPath: path] }, set: { value in model.update { $0[keyPath: path] = value } })
     }
@@ -247,22 +269,6 @@ struct SettingsView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(L("Updates"))
-                toggle(L("Check for updates"), preference(\.checkForUpdates))
-                Card {
-                    HStack {
-                        Text("BackgroundCheck \(AppModel.version)").font(.callout)
-                        Spacer()
-                        if let version = model.availableUpdate {
-                            Button(L("Get version %@", version)) { model.openReleasePage() }.buttonStyle(SmallPillButtonStyle())
-                        } else {
-                            if let status = model.updateStatus { Text(status).font(.caption).foregroundStyle(.secondary) }
-                            Button(L("Check now")) { model.checkForUpdate(force: true) }.buttonStyle(SmallPillButtonStyle())
-                        }
-                    }
-                }
-            }
-            VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(L("Data"))
                 Card {
                     HStack {
@@ -272,6 +278,11 @@ struct SettingsView: View {
                         Button(L("Reset baseline")) { resetting = true }.buttonStyle(SmallPillButtonStyle())
                     }
                 }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(L("About"))
+                toggle(L("Check for updates"), preference(\.checkForUpdates))
+                Card { about.padding(.vertical, 10).frame(maxWidth: .infinity) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

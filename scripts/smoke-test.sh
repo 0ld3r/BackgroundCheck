@@ -24,5 +24,6 @@ item com.example.shell /bin/sh
 grep -q '"severity":2' "$TRIAL/data/changes.jsonl" || fail "a shell did not rate high"
 
 "$APP" --smoke | grep -q "lastCheck=true" || fail "the app did not start and check"
+[ -s build/BackgroundCheck.app/Contents/Resources/LICENSE.txt ] || fail "the license is missing"
 codesign --verify --strict --deep build/BackgroundCheck.app || fail "signature"
 echo "Smoke test passed on macOS $(sw_vers -productVersion), $(uname -m)"
