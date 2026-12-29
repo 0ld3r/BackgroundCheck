@@ -132,7 +132,7 @@ enum Collectors {
         }
         if let file = item.signedFile {
             let signer = Signature.signer(ofFileAt: file)
-            if signer == .apple, !file.lowercased().hasPrefix("/library/apple/") {
+            if signer == .apple, !paths(file).allSatisfy({ $0.hasPrefix("/library/apple/") }) {
                 // Apple's own programs start from its protected folders. This is a copy of one,
                 // possibly renamed to hide what it is.
                 item.launch = .command

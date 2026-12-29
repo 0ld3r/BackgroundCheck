@@ -243,6 +243,9 @@ final class CoreTests: XCTestCase {
         let copy = temp.appendingPathComponent("helper")
         try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: copy.path)
         XCTAssertEqual(try item(["Program": copy.path]).launch, .command, "an Apple tool outside its place")
+        let detour = "/Library/Apple/../.." + copy.path
+        XCTAssertEqual(Signature.signer(ofFileAt: detour), .apple)
+        XCTAssertEqual(try item(["Program": detour]).launch, .command, "a path that only looks like Apple's folder")
     }
 
     func testAReplacedProgramIsAChangeAndCannotVouchForItself() throws {
