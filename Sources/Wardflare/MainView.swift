@@ -117,11 +117,11 @@ struct MainView: View {
                         if let severity = model.severity(of: item) {
                             Circle().fill(severity.color).frame(width: 7, height: 7).accessibilityLabel(L(severity.title))
                         }
-                        Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(displayName(item)).font(.callout).lineLimit(1).truncationMode(.middle)
                         if muted { Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary) }
                     }
                     if item.category != .browserExtension, !item.detail.isEmpty, item.detail != item.path || item.category != .helper {
-                        Text(item.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text(displayDetail(item)).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
                     if let signer {
                         Text(signer.text).font(.caption2).foregroundStyle(signer.warning ? Color.orange : Color.secondary).lineLimit(1)
@@ -155,12 +155,12 @@ struct MainView: View {
                     Card {
                         HStack(spacing: 10) {
                             Circle().fill(SecuritySettings.isAsExpected(item) ? Color.green : Color.orange).frame(width: 8, height: 8)
-                            Text(L(item.name)).font(.callout)
+                            Text(displayName(item)).font(.callout)
                             if model.preferences.muted.contains(item.id) {
                                 Image(systemName: "bell.slash").font(.caption2).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(L(item.detail)).font(.callout).foregroundStyle(.secondary)
+                            Text(displayDetail(item)).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     .contextMenu { muteButton(item) }
@@ -244,8 +244,8 @@ struct SettingsView: View {
                     HStack {
                         Text(L("Language")).font(.callout)
                         Spacer()
-                        Choice(options: Language.available.map { ($0.0, $0.0 == "system" ? L("System") : $0.1) },
-                               selection: preference(\.language))
+                        PillMenu(options: Language.available.map { ($0.0, $0.0 == "system" ? L("System") : $0.1) },
+                                 selection: preference(\.language))
                     }
                 }
             }

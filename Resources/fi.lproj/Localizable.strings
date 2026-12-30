@@ -147,3 +147,13 @@
 "open" = "Auki";
 "closed" = "Kiinni";
 "default" = "Oletus";
+
+"%@: %@" = "%@: %@";
+"Team %@" = "Tiimi %@";
+"Device management (MDM)" = "Laitehallinta (MDM)";
+"no" = "Ei";
+"yes" = "Kyllä";
+"yes (user approved)" = "Kyllä (käyttäjän hyväksymä)";
+"The item no longer exists" = "Kohdetta ei enää ole.";
+"The item is still in place" = "Kohde on edelleen paikallaan.";
+"Finder could not be reached" = "Finderiin ei saatu yhteyttä.";

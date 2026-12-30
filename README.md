@@ -40,7 +40,7 @@ Or with [Homebrew](https://brew.sh):
 brew install --cask 0ld3r/tap/wardflare
 ```
 
-Requires macOS 13 or later. Tested on macOS 15, 26 and 27. The same download works on Apple silicon and Intel.
+Requires macOS 13 or later. Tested on macOS 15, 26 and 27. In English, Finnish, French, German and Japanese. The same download works on Apple silicon and Intel.
 
 ## Update
 
@@ -165,7 +165,7 @@ open build/Wardflare.app
 
 ## Contributing
 
-Found a bug or missing your language? [CONTRIBUTING.md](CONTRIBUTING.md) tells how to report, build and send a change. Report a vulnerability [in private](SECURITY.md). [CHANGELOG.md](CHANGELOG.md) lists what has changed.
+Found a bug? [CONTRIBUTING.md](CONTRIBUTING.md) tells how to report, build and send a change. Missing your language? [Translating](CONTRIBUTING.md#translating) takes one text file and no Mac. Report a vulnerability [in private](SECURITY.md). [CHANGELOG.md](CHANGELOG.md) lists what has changed.
 
 ## Support
 

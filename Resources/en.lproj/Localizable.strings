@@ -1,7 +1,10 @@
 /* English is the base language: the text in the code is the key, so nothing needs to be listed here.
-   To add a language, copy fi.lproj, rename it to your language code and translate the right-hand side. */
+   CONTRIBUTING.md tells how to add a language. */
 "on" = "On";
 "off" = "Off";
 "open" = "Open";
 "closed" = "Closed";
 "default" = "Default";
+"no" = "No";
+"yes" = "Yes";
+"yes (user approved)" = "Yes (user approved)";

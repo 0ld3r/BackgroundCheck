@@ -183,7 +183,7 @@ final class AppModel: ObservableObject {
         case .removed: verb = L("Removed")
         case .changed: verb = change.gained != nil ? L("More access") : L("Changed")
         }
-        return "\(verb): \(L(change.item.name)) (\(change.item.section.isEmpty ? L(change.item.category.title) : change.item.section))"
+        return L("%@: %@", verb, displayName(change.item)) + " (\(displaySection(change.item)))"
     }
 
     // MARK: Actions
@@ -216,7 +216,7 @@ final class AppModel: ObservableObject {
             case .finderNotAllowed:
                 say(L("Wardflare may not control Finder. Move the item to the Trash in the Finder window that opened."))
                 reveal(item)
-            case .failed(let text): say(L("Could not remove the item.") + " " + text)
+            case .failed(let text): say(L("Could not remove the item.") + " " + L(text))
             }
             check()
         }

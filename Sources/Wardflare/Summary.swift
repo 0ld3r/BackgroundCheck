@@ -12,7 +12,7 @@ struct StatusSummary: View {
             Mark(alert: !notes.isEmpty).frame(width: size, height: size)
                 .foregroundStyle(notes.first.map { max($0.severity, .medium).color } ?? .green)
             VStack(alignment: .leading, spacing: 1) {
-                Text(notes.isEmpty ? L("All clear") : notes.count == 1 ? L("1 thing to review") : L("%d things to review", notes.count))
+                Text(notes.isEmpty ? L("All clear") : reviewCount(notes.count))
                     .font(.title3.weight(.semibold)).lineLimit(1)
                 if let last = model.lastCheck {
                     Text(L("Checked %@", Format.short(last))).font(.caption).foregroundStyle(.secondary)

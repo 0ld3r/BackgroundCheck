@@ -63,6 +63,44 @@ struct Choice<Value: Hashable>: View {
     }
 }
 
+private struct DrawnAsPictureKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True in `--render`. ImageRenderer puts a warning sign in place of a Menu on macOS 27.
+    var drawnAsPicture: Bool {
+        get { self[DrawnAsPictureKey.self] }
+        set { self[DrawnAsPictureKey.self] = newValue }
+    }
+}
+
+/// For a choice with too many options to stand side by side.
+struct PillMenu<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    @SwiftUI.Environment(\.drawnAsPicture) private var drawnAsPicture
+
+    var body: some View {
+        if drawnAsPicture {
+            Button {} label: { label }.buttonStyle(SmallPillButtonStyle())
+        } else {
+            Menu {
+                Picker("", selection: $selection) {
+                    ForEach(options, id: \.0) { value, title in Text(title).tag(value) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: { label }
+                .menuStyle(.button).buttonStyle(SmallPillButtonStyle()).menuIndicator(.hidden).fixedSize()
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: 5) {
+            Text(options.first { $0.0 == selection }?.1 ?? "")
+            Image(systemName: "chevron.up.chevron.down").font(.caption2)
+        }
+    }
+}
+
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
@@ -130,7 +168,21 @@ enum Format {
     }
 }
 
-func displayName(_ item: Item) -> String { item.category == .setting ? L(item.name) : item.name }
+/// Only names the app has given itself are translated. An extension may well be called "Privacy".
+func displayName(_ item: Item) -> String { item.category == .setting || item.id == "profile|mdm" ? L(item.name) : item.name }
+
+func displayDetail(_ item: Item) -> String {
+    if item.category == .setting { return L(item.detail) }
+    if item.id == "profile|mdm" {
+        // "yes · mdm.example.com"
+        let parts = item.detail.components(separatedBy: " · ")
+        return ([L(parts[0])] + parts.dropFirst()).joined(separator: " · ")
+    }
+    if item.category == .systemExtension, item.detail.hasPrefix("Team ") { return L("Team %@", String(item.detail.dropFirst(5))) }
+    return item.detail
+}
+
+func reviewCount(_ count: Int) -> String { count == 1 ? L("1 thing to review") : L("%d things to review", count) }
 func displaySection(_ item: Item) -> String { item.section.isEmpty ? L(item.category.title) : item.section }
 
 /// Every permission is written out and so is every site that covers more than one domain. Only ordinary sites are

@@ -33,9 +33,9 @@ struct ReviewList: View {
 
     private func text(_ note: Note) -> String {
         switch note {
-        case .setting(let item): return "\(L(item.name)): \(L(item.detail))"
+        case .setting(let item): return L("%@: %@", displayName(item), displayDetail(item))
         case .change(let change):
-            return (change.kind == .added ? L("New") : change.gained != nil ? L("More access") : L("Changed")) + ": " + displayName(change.item)
+            return L("%@: %@", change.kind == .added ? L("New") : change.gained != nil ? L("More access") : L("Changed"), displayName(change.item))
         case .incomplete(let groups):
             return L("Could not check: %@", groups.map { L($0.title) }.joined(separator: ", "))
         case .stale(let date):
@@ -139,9 +139,9 @@ struct ReviewView: View {
     private func facts(_ item: Item) -> [Fact] {
         var facts = [Fact(title: L("Type"), value: displaySection(item))]
         if item.category == .setting {
-            facts.append(Fact(title: L("Now"), value: L(item.detail), warning: true))
+            facts.append(Fact(title: L("Now"), value: displayDetail(item), warning: true))
         } else if !item.detail.isEmpty, item.detail != item.path {
-            facts.append(Fact(title: item.program == nil ? L("Details") : L("Runs"), value: item.detail))
+            facts.append(Fact(title: item.program == nil ? L("Details") : L("Runs"), value: displayDetail(item)))
         }
         if let signer = signerText(item.signer) { facts.append(Fact(title: L("Signed by"), value: signer.text, warning: signer.warning)) }
         if let path = item.path { facts.append(Fact(title: L("File"), value: clean(path))) }

@@ -2,6 +2,12 @@
 
 What changed for people who use the app. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- In German, French and Japanese
+- Notifications no longer translate the name of an extension or a program, such as one called Privacy
+- Device management, developer teams and errors from removing an item are shown in the chosen language
+
 ## 1.2.0 (2026-12-29)
 
 - Tells when an update of a browser extension asks for more permissions or sites

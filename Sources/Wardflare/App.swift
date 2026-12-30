@@ -66,7 +66,7 @@ struct MenuIcon: View {
     @ObservedObject var model: AppModel
     var body: some View {
         Image(nsImage: Mark.menuBarImage(alert: !model.notes.isEmpty))
-            .accessibilityLabel(model.notes.isEmpty ? L("All clear") : L("%d things to review", model.notes.count))
+            .accessibilityLabel(model.notes.isEmpty ? L("All clear") : reviewCount(model.notes.count))
     }
 }
 
@@ -186,7 +186,7 @@ enum CommandLineMode {
     }
 
     static func save<V: View>(_ view: V, to url: URL, scale: CGFloat = 2) {
-        let renderer = ImageRenderer(content: view)
+        let renderer = ImageRenderer(content: view.environment(\.drawnAsPicture, true))
         renderer.scale = scale
         guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {

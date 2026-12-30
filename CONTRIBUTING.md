@@ -48,7 +48,24 @@ Commit messages are one line that says what the commit does ("Keep hidden folder
 
 ## Translating
 
-Copy `Resources/fi.lproj` to a folder named after your language code and translate the right-hand side. Then add the language to `Language.available` in `Localization.swift` and to `CFBundleLocalizations` in `Info.plist`. A missing line falls back to English.
+A translation is one text file, and you can do all of this on GitHub without a Mac or Xcode.
+
+**To fix a wording**, open the file of your language in [Resources](Resources), such as `de.lproj/Localizable.strings`, and click the pencil.
+
+**To add a language:**
+
+1. Copy the text of an existing translation, such as [German](Resources/de.lproj/Localizable.strings).
+2. In [Resources](Resources), choose *Add file → Create new file* and name it `<code>.lproj/Localizable.strings`. The code is the one Apple uses, such as `es` or `pt-BR`.
+3. Paste the text and translate the right-hand side of each line. The English on the left stays as it is.
+4. Open a pull request. You don't need an issue first.
+
+The app finds the new file by itself. The tests tell if a line is broken, and the test run has pictures of every view in your language to download. The maintainer looks at every translation before it goes in.
+
+- Keep `%@` and `%d`, which are replaced with a name or a number, in the same order.
+- Use the words macOS uses in your language for things like Login Items, Firewall and Trash.
+- Keep buttons short.
+- Leave out a line you are unsure of. It is shown in English.
+- `InfoPlist.strings` next to the other file is optional. It has one sentence, which macOS shows when it asks whether Wardflare may control Finder.
 
 ## License
 
