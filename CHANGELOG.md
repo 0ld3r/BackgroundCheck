@@ -2,7 +2,7 @@
 
 What changed for people who use the app. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.3.0 (2026-12-30)
 
 - In German, French and Japanese
 - Notifications no longer translate the name of an extension or a program, such as one called Privacy
